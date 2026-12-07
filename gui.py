@@ -5,6 +5,8 @@
 把 Switch 模式手柄的原生 IMU 通过 DSU(Cemuhook) 协议提供给游戏/模拟器。
 界面只负责开关和状态展示，真正的协议逻辑在 betop_dsu.py。
 """
+import logging
+import logging.handlers
 import os
 import queue
 import shutil
@@ -33,6 +35,31 @@ def app_dir():
     if getattr(sys, "frozen", False):
         return os.path.dirname(sys.executable)
     return os.path.dirname(os.path.abspath(__file__))
+
+
+def log_path():
+    return os.path.join(app_dir(), "switchbridge.log")
+
+
+def setup_logging():
+    handler = logging.handlers.RotatingFileHandler(
+        log_path(), maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+    root.addHandler(handler)
+
+    def excepthook(exc_type, exc, tb):
+        logging.error("未捕获异常", exc_info=(exc_type, exc, tb))
+        sys.__excepthook__(exc_type, exc, tb)
+
+    def thread_hook(args):
+        logging.error("线程异常 (%s)", getattr(args.thread, "name", "?"),
+                      exc_info=(args.exc_type, args.exc_value, args.exc_traceback))
+
+    sys.excepthook = excepthook
+    threading.excepthook = thread_hook
+    return root
 
 
 def resource_path(rel):
@@ -84,6 +111,7 @@ class App:
     def __init__(self, autostart=False):
         self.autostart = autostart
         self.root = tk.Tk()
+        self.root.report_callback_exception = self._tk_error
         self.root.title(f"{APP_NAME} — Switch 手柄体感桥")
         self.root.geometry("620x640")
         self.root.minsize(560, 600)
@@ -98,7 +126,7 @@ class App:
         self.cfg_path = os.path.join(app_dir(), "betop_config.json")
         self.bridge = Bridge(load_cfg(self.cfg_path), cfg_path=self.cfg_path,
                              port=DSU_PORT)
-        self.bridge.log_sink = self.logq.put
+        self.bridge.log_sink = self._on_log
         self.tray = None
         self._auto_state = autostart_enabled()
         # 程序被移动/换了打包方式后，把旧路径的自启项修正为当前路径
@@ -187,14 +215,27 @@ class App:
                          font=("Segoe UI", 9, "bold"), cursor="hand2")
 
     # ---------------- 行为 ----------------
+    def _on_log(self, line):
+        logging.info(line)
+        self.logq.put(line)
+
+    def _tk_error(self, *args):
+        logging.error("Tk 回调异常", exc_info=args)
+        try:
+            self._append("[系统] 界面异常，详情见 switchbridge.log")
+        except Exception:
+            pass
+
     def start(self):
         if self.bridge.status()["running"]:
             return
+        logging.info("启动体感桥")
         self.bridge.cfg = load_cfg(self.cfg_path)
         self.bridge.start()
         self._append("[系统] 正在启动…")
 
     def stop(self):
+        logging.info("停止体感桥")
         self.bridge.stop()
         self._append("[系统] 已停止")
 
@@ -290,6 +331,7 @@ class App:
         threading.Thread(target=self.tray.run, daemon=True).start()
 
     def quit(self):
+        logging.info("退出程序")
         try:
             self.bridge.stop()
         finally:
@@ -335,6 +377,9 @@ def main():
     except Exception:
         pass
     ensure_files()
+    setup_logging()
+    logging.info("SwitchBridge %s 启动 (frozen=%s, python=%s)",
+                 APP_VER, getattr(sys, "frozen", False), sys.version.split()[0])
     App(autostart=("--autostart" in sys.argv)).run()
 
 

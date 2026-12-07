@@ -413,6 +413,7 @@ class Bridge:
         self.device_ids = ""
         self.device_product = ""
         self._thread = None
+        self._reader_thread = None
         self.do_init = do_init
         self.rate = max(20, min(500, rate))
         self.server_id = int.from_bytes(os.urandom(4), "little")
@@ -500,23 +501,33 @@ class Bridge:
 
     def reader(self):
         while self.running:
-            if self.hid is None:
-                self.hid = self.open_device()
-                if self.hid is None:
-                    self.log("未找到手柄，2 秒后重试…")
-                    time.sleep(2)
+            dev = self.hid
+            if dev is None:
+                dev = self.open_device()
+                if dev is None:
+                    if self.running:
+                        self.log("未找到手柄，2 秒后重试…")
+                        time.sleep(2)
                     continue
+                self.hid = dev
                 if self.do_init:
                     try:
                         self.send_init()
-                    except Exception as e:
-                        self.log(f"初始化失败: {e}")
+                    except Exception as exc:
+                        self.log(f"初始化失败: {exc}")
             try:
-                r = self.hid.read(300)
-            except OSError as e:
-                self.log(f"读失败: {e}")
-                self.hid.close()
-                self.hid = None
+                r = dev.read(300)
+            except OSError as exc:
+                if not self.running:
+                    break
+                self.log(f"读失败: {exc}")
+                try:
+                    dev.close()
+                except Exception:
+                    pass
+                if self.hid is dev:
+                    self.hid = None
+                time.sleep(0.5)
                 continue
             if not r:
                 continue
@@ -647,15 +658,16 @@ class Bridge:
         return finalize(buf)
 
     def serve(self):
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         # Windows: 客户端关闭后不要再把 ICMP 不可达变成 ConnectionReset
         try:
-            self.sock.ioctl(getattr(socket, "SIO_UDP_CONNRESET", 0x9800000C), False)
+            sock.ioctl(getattr(socket, "SIO_UDP_CONNRESET", 0x9800000C), False)
         except Exception:
             pass
-        self.sock.bind((self.bind, self.port))
-        self.sock.settimeout(0.001)
+        sock.bind((self.bind, self.port))
+        sock.settimeout(0.001)
+        self.sock = sock
         self.log(f"DSU 服务已监听 {self.bind}:{self.port}")
 
         # Windows 默认计时器精度约 15.6ms，socket 的 1~2ms 超时会被向上取整，
@@ -675,12 +687,14 @@ class Bridge:
         try:
             while self.running:
                 try:
-                    data, addr = self.sock.recvfrom(2048)
+                    data, addr = sock.recvfrom(2048)
                 except socket.timeout:
                     data = None
                 except OSError:
-                    # 客户端忽然消失等 UDP 噪声，忽略
+                    # 客户端忽然消失 / socket 被关闭
                     data = None
+                if self.sock is not sock or not self.running:
+                    break
                 if data and len(data) >= 20:
                     self.handle_request(data, addr)
 
@@ -735,12 +749,15 @@ class Bridge:
             del self.clients[a]
         for a in list(self.clients):
             try:
-                self.sock.sendto(pkt, a)
+                if self.sock is not None:
+                    self.sock.sendto(pkt, a)
             except OSError:
                 pass
 
     def handle_request(self, data, addr):
         if data[0:4] != b"DSUC":
+            return
+        if self.sock is None:
             return
         msg_type = struct.unpack_from("<I", data, 16)[0]
         if msg_type == MSG_VERSION:
@@ -762,8 +779,8 @@ class Bridge:
             pass
 
     def run(self):
-        t = threading.Thread(target=self.reader, daemon=True)
-        t.start()
+        self._reader_thread = threading.Thread(target=self.reader, daemon=True)
+        self._reader_thread.start()
         try:
             self.serve()
         except KeyboardInterrupt:
@@ -781,7 +798,13 @@ class Bridge:
     def start(self):
         if self._thread and self._thread.is_alive():
             return
+        if self._reader_thread and self._reader_thread.is_alive():
+            self.stop()
         self.running = True
+        self.state = None
+        self.clients.clear()
+        self.sock = None
+        self.hid = None
         self._thread = threading.Thread(target=self._run_guarded, daemon=True)
         self._thread.start()
 
@@ -795,21 +818,25 @@ class Bridge:
     def stop(self):
         self.running = False
         sock = self.sock
+        self.sock = None
         if sock is not None:
             try:
                 sock.close()
             except Exception:
                 pass
-            self.sock = None
         hid = self.hid
+        self.hid = None
         if hid is not None:
             try:
                 hid.close()
             except Exception:
                 pass
-            self.hid = None
-        if self._thread is not None:
-            self._thread.join(timeout=3)
+        for th in (self._thread, self._reader_thread):
+            if th is not None and th.is_alive() and th is not threading.current_thread():
+                th.join(timeout=2.5)
+        self.clients.clear()
+        self.state = None
+        self.last_report = 0.0
 
     def status(self):
         with self.lock:
