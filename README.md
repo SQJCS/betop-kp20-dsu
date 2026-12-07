@@ -85,6 +85,8 @@ SavageWind 的体感源优先级是 *DSU server takes it first*，会绕过 SDL 
 
 `SwitchBridge.exe` 是带托盘的单文件版本（PyInstaller 打包，约 18 MB）：
 
+![SwitchBridge 界面](docs/screenshot.png)
+
 - **主窗口**：设备 / 产品 / 配置 / DSU 客户端数 / 已读帧数 / 数据年龄 / 实时日志
 - **托盘菜单**：显示窗口、启动、停止、退出；关闭窗口 = 最小化到托盘
 - **`--autostart`**：启动后直接开桥并隐藏到托盘（适合开机自启）
