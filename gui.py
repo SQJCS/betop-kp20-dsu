@@ -343,7 +343,7 @@ class App:
             self.slot_buttons.append(b)
         self.slot_device = tk.Label(card, text="（空槽位）",
                                     font=("Segoe UI", 13, "bold"),
-                                    fg=GOLD, bg=CARD, anchor="w")
+                                    fg="#8fd7ff", bg=CARD, anchor="w")
         self.slot_device.grid(row=2, column=0, columnspan=4, sticky="w",
                               padx=14, pady=(2, 4))
 
@@ -380,9 +380,9 @@ class App:
                            row=3 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
         rb = tk.Button(card, text="⟲  重置所有调节项", font=("Segoe UI", 9, "bold"),
-                       bg="#2b3a55", fg="#dbe7ff", activebackground="#3a4b6e",
-                       activeforeground=FG, relief="solid", bd=1,
-                       highlightthickness=1, highlightbackground="#5f7096",
+                       bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
+                       activeforeground="#fff0f0", relief="solid", bd=1,
+                       highlightthickness=1, highlightbackground="#8a5a5a",
                        padx=14, pady=3, cursor="hand2",
                        command=self.reset_all)
         rb.grid(row=9, column=0, columnspan=2, sticky="w", padx=14, pady=(10, 2))
@@ -409,7 +409,8 @@ class App:
             side="left", padx=(4, 0))
         self.saved_lbl = tk.Label(pframe, text="", font=("Segoe UI", 9),
                                   fg=GREEN, bg=CARD, anchor="w")
-        self.saved_lbl.pack(side="left", padx=(8, 0))
+        # 用 place 放置，不参与布局计算，避免改变宽度时把上面的滑块挤歪
+        self.saved_lbl.place(relx=1.0, x=8, rely=0.5, anchor="w")
 
         btns = tk.Frame(self.root, bg=BG)
         btns.pack(fill="x", padx=20, pady=(4, 8))
@@ -579,6 +580,7 @@ class App:
             self._flash(f"已加载「{value}」")
 
     def _flash(self, text):
+        text = text if len(text) <= 16 else text[:15] + "…"
         self.saved_lbl.configure(text=text)
         if getattr(self, "_flash_job", None):
             try:
