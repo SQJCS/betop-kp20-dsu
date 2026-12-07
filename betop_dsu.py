@@ -64,6 +64,28 @@ k32.WaitForSingleObject.restype = wt.DWORD
 k32.CancelIoEx.argtypes = [wt.HANDLE, ctypes.c_void_p]
 k32.CancelIoEx.restype = wt.BOOL
 
+hid_dll = ctypes.WinDLL("hid", use_last_error=True)
+hid_dll.HidD_GetProductString.argtypes = [wt.HANDLE, ctypes.c_void_p, wt.ULONG]
+hid_dll.HidD_GetProductString.restype = wt.BOOL
+
+
+def _hid_product_string(handle):
+    """读设备的 USB 产品串，用于区分同 VID/PID 的不同手柄。"""
+    buf = ctypes.create_unicode_buffer(128)
+    try:
+        ok = hid_dll.HidD_GetProductString(handle,
+                                           ctypes.cast(buf, ctypes.c_void_p),
+                                           ctypes.sizeof(buf))
+    except Exception:
+        return ""
+    return buf.value.strip() if ok else ""
+
+
+def _slug(s, limit=40):
+    s = re.sub(r"[^0-9A-Za-z._-]+", "_", (s or "").strip())
+    s = re.sub(r"_+", "_", s).strip("_")
+    return s[:limit]
+
 
 class OVERLAPPED(ctypes.Structure):
     _fields_ = [("Internal", ctypes.c_void_p),
@@ -102,13 +124,14 @@ def list_devices():
         except OSError:
             continue
         ok = probe_030(dev, 0.25)
+        prod = dev.product
         dev.close()
         if ok:
             hit += 1
-            print(f"  ★ Switch 体感可用  {ids}")
+            print(f"  ★ Switch 体感可用  {ids}  [{prod or '?'}]")
             print(f"                      {path}")
         else:
-            print(f"    非 Switch 手柄     {ids}")
+            print(f"    非 Switch 手柄     {ids}  [{prod or '?'}]")
     print(f"\n可用手柄: {hit} 个")
     if not hit:
         print("提示：手柄要切到 Switch/NS 模式并连上（接收器插好）。")
@@ -268,6 +291,7 @@ class HidDevice:
         # 蓝牙 HID（如 Switch 手柄走蓝牙）可以是 362 字节，用小了会报 err=1784。
         self.buf = (ctypes.c_ubyte * 1024)()
         self.nref = wt.DWORD(0)
+        self.product = _hid_product_string(self.h)
 
     def read(self, timeout_ms=200):
         k32.ResetEvent(self.ev)
@@ -405,28 +429,31 @@ class Bridge:
             except OSError:
                 continue
             if probe_030(dev, 0.45):
-                self.log(f"使用设备: {ids}  {path}")
-                self.select_profile(ids)
+                self.log(f"使用设备: {ids}  [{dev.product or '?'}]  {path}")
+                self.select_profile(ids, dev.product)
                 return dev
             dev.close()
         return None
 
-    def select_profile(self, ids):
-        """按 VID/PID 找设备专用配置；没有就用通用配置。"""
+    def select_profile(self, ids, product=""):
+        """先找「VID_PID + 产品串」的专属配置，再退回同 ID 的通用配置。"""
         if self.profile_override:
-            path = self.profile_override
+            cands = [self.profile_override]
         else:
-            path = profile_path_for(ids, os.path.dirname(self.base_path))
-        if path and os.path.exists(path):
-            self.profile_path = path
-            try:
-                self.profile_mtime = os.path.getmtime(path)
-            except OSError:
-                self.profile_mtime = 0
-            self.log(f"设备配置: {path}")
-        else:
-            self.profile_path = None
-            self.log(f"没有 {ids} 的专用配置，用 betop_config.json（可跑校准体感.bat 生成）")
+            cands = profile_candidates(ids, product, os.path.dirname(self.base_path))
+        for path in cands:
+            if path and os.path.exists(path):
+                self.profile_path = path
+                try:
+                    self.profile_mtime = os.path.getmtime(path)
+                except OSError:
+                    self.profile_mtime = 0
+                self.log(f"设备配置: {path}")
+                self.refresh_cfg(log_it=False)
+                return
+        self.profile_path = None
+        self.log(f"没有 {ids} [{product or '?'}] 的专用配置，"
+                 f"用 betop_config.json（可跑校准体感.bat 生成）")
         self.refresh_cfg(log_it=False)
 
     def refresh_cfg(self, log_it=True):
@@ -750,12 +777,22 @@ def load_cfg(path):
     return cfg
 
 
-def profile_path_for(ids, base_dir):
-    """VID_057E&PID_2009 -> profiles/VID_057E_PID_2009.json"""
+def profile_candidates(ids, product, base_dir):
+    """按「VID_PID + 产品串」→「VID_PID」的顺序给出候选 profile 路径。"""
+    out = []
     if not ids or not ids.upper().startswith("VID_"):
-        return None
-    name = ids.replace("&", "_").replace(" ", "") + ".json"
-    return os.path.join(base_dir, "profiles", name)
+        return out
+    base = ids.replace("&", "_").replace(" ", "")
+    if product:
+        out.append(os.path.join(base_dir, "profiles", f"{base}__{_slug(product)}.json"))
+    out.append(os.path.join(base_dir, "profiles", f"{base}.json"))
+    return out
+
+
+def profile_path_for(ids, base_dir):
+    """兼容旧接口：只按 VID/PID 拼路径。"""
+    cands = profile_candidates(ids, "", base_dir)
+    return cands[0] if cands else None
 
 
 def main():

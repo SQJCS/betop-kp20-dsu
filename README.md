@@ -22,6 +22,18 @@
 | 设备 | 连接方式 | VID:PID | 状态 |
 |---|---|---|---|
 | 北通鲲鹏20（绝尘白） | NS 模式接收器（`BTP-KP20D NS DONGLE`） | `057E:2009` | ✅ 完整验证：SavageWind 0.7.0-beta.1 下左右 / 上下 / 灵敏度均正常 |
+| 莱仕达（蓝牙，`Wireless Gamepad`） | 蓝牙 HID | `057E:2009` | ✅ 原生可用（SDL 直接识别，无需本桥）；桥也能喂它 |
+
+对比两只手柄的实测差异，能解释为什么只有克隆接收器需要桥：
+
+| 项目 | 鲲鹏20（NS 接收器） | 莱仕达（蓝牙） |
+|---|---|---|
+| `0x30` 报文长度 | 64 字节 | 362 字节 |
+| 上报频率 | ~50 Hz | ~93 Hz |
+| 每帧 3 组 IMU | 完全相同（重复采样） | 各不相同 |
+
+SDL 的 Switch 驱动按「3 个样本均匀分布在 1/180 秒」推算时间戳，
+遇到重复采样会时间轴错乱，于是出现 `motion timeout` / 时钟漂移——这就是克隆手柄的根因。
 
 其他设备按「给新设备加 profile」的流程跑一次即可，把生成的 `profiles/*.json` 提交上来就是贡献。
 
@@ -71,21 +83,26 @@ SavageWind 的体感源优先级是 *DSU server takes it first*，会绕过 SDL 
 
 ## 配置与设备 profile
 
-启动时按探测到的 VID/PID 自动加载 `profiles/<VID>_<PID>.json`，例如：
+启动时按「VID/PID + 产品串」自动加载 profile。命名规则：
 
 ```
-profiles/VID_057E_PID_2009.json    # 北通鲲鹏20 NS 模式（已验证）
+profiles/VID_057E_PID_2009__BTP-KP20D_NS_DONGLE.json   # 鲲鹏20（已验证）
 ```
+
+第一段是 VID/PID，`__` 后面是 USB 产品串（空格等换成下划线，可用 `--list` 查看）。
 
 加载顺序（后面的覆盖前面的）：
 
 ```
-内置默认值  →  betop_config.json（通用兜底）  →  profiles/<VID>_<PID>.json（设备专用）
+内置默认值 → betop_config.json（通用兜底） → profiles/<VID>_<PID>.json → profiles/<VID>_<PID>__<产品串>.json
 ```
+
+之所以要带产品串：很多 Switch 模式手柄都伪装成 `057E:2009`（鲲鹏20 和莱仕达就是如此），
+只按 VID/PID 会让它们共用同一份标定。现在两只手柄各自一套，互不干扰。
 
 - 没有专用 profile 时，桥会打印「没有该设备的专用配置」，并只用 `betop_config.json`；
 - 换新手柄：跑一次 `校准体感.bat`，它会**自动算出映射并写出**对应的
-  `profiles/VID_xxxx_PID_yyyy.json`；
+  `profiles/VID_xxxx_PID_yyyy__产品串.json`；
 - 也可以用 `--profile xxx.json` 手动指定，方便测试不同映射。
 
 ### 给新设备加 profile（自动流程）
@@ -93,7 +110,7 @@ profiles/VID_057E_PID_2009.json    # 北通鲲鹏20 NS 模式（已验证）
 1. 手柄切到 **Switch/NS 模式** 并连上电脑；
 2. `python betop_dsu.py --list` —— 确认能看到 `★ Switch 体感可用`；
 3. 双击 **`校准体感.bat`**，按提示做 5 个动作（约 30 秒）；
-4. 脚本自动生成 `profiles/VID_xxxx_PID_yyyy.json`；
+4. 脚本自动生成 `profiles/VID_xxxx_PID_yyyy__产品串.json`；
 5. 重启体感桥，日志出现 `设备配置: ...` 即表示生效；
 6. 进游戏验证，若某个方向反了，把 profile 里对应的 `sign` 取反即可。
 
