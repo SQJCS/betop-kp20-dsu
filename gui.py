@@ -326,21 +326,34 @@ class App:
             ("yaw_gain", "左右 Y 灵敏度", 0.2, 3.0, 0.05, 2),
             ("pitch_up_gain", "上↑ 灵敏度", 0.2, 3.0, 0.05, 2),
             ("pitch_down_gain", "下↓ 灵敏度", 0.2, 3.0, 0.05, 2),
-            ("pitch_zero_deg", "姿势零点 ?", -90.0, 90.0, 1.0, 0),
-            ("smooth", "平滑 ?", 0.0, 0.95, 0.05, 2),
+            ("pitch_zero_deg", "姿势零点", -90.0, 90.0, 1.0, 0),
+            ("smooth", "平滑", 0.0, 0.95, 0.05, 2),
         ]
         for i, (key, label, lo, hi, step, dec) in enumerate(specs):
-            lbl = tk.Label(card, text=label, font=("Segoe UI", 9), fg=MUTED,
-                           bg=CARD, anchor="w", width=14)
-            lbl.grid(row=3 + i, column=0, sticky="w", padx=(14, 6), pady=2)
+            lf = tk.Frame(card, bg=CARD)
+            lf.grid(row=3 + i, column=0, sticky="w", padx=(14, 6), pady=2)
+            tk.Label(lf, text=label, font=("Segoe UI", 9), fg=MUTED,
+                     bg=CARD).pack(side="left")
             if key in tips:
-                Tooltip(lbl, tips[key])
+                badge = self._info_badge(lf, tips[key])
+                badge.pack(side="left", padx=(6, 0))
             self.setting_ui[key] = self._gain_cell(
                 card, 3 + i, 1, lambda v, k=key: self._apply_setting(k, v),
                 slider_width=230, minv=lo, maxv=hi, step=step,
                 entry_width=5, initial=0.0, decimals=dec)
+            tk.Button(card, text="↺", font=("Segoe UI", 10), bg=CARD, fg=MUTED,
+                      activebackground=SLOT_IDLE, activeforeground=FG,
+                      relief="flat", bd=0, padx=6,
+                      command=lambda k=key: self.reset_setting(k)).grid(
+                          row=3 + i, column=2, sticky="w", padx=(8, 0), pady=2)
 
-        prow = 9
+        tk.Button(card, text="重置所有调节项", font=("Segoe UI", 9),
+                  bg=SLOT_IDLE, fg=FG, activebackground="#37456b",
+                  relief="flat", bd=0, padx=12, pady=3,
+                  command=self.reset_all).grid(row=9, column=0, columnspan=2,
+                                               sticky="w", padx=14, pady=(10, 2))
+
+        prow = 10
         tk.Label(card, text="方案", font=("Segoe UI", 9), fg=MUTED, bg=CARD,
                  anchor="w").grid(row=prow, column=0, sticky="w", padx=(14, 6),
                                   pady=(8, 2))
@@ -546,6 +559,27 @@ class App:
             self.bridge.delete_preset(name)
             self.preset_var.set("")
             self.reload_presets()
+
+    def _info_badge(self, parent, text):
+        c = tk.Canvas(parent, width=16, height=16, bg=CARD,
+                      highlightthickness=0, bd=0)
+        c.create_oval(1, 1, 15, 15, outline=ACCENT, width=1)
+        c.create_text(8, 8, text="?", fill=ACCENT, font=("Segoe UI", 8, "bold"))
+        Tooltip(c, text)
+        return c
+
+    def reset_setting(self, key):
+        default = Bridge.SLOT_DEFAULTS.get(key)
+        if default is None:
+            return
+        self.bridge.set_slot_setting(self.active_slot, key, default)
+        self.refresh_setting_ui()
+
+    def reset_all(self):
+        for key, default in Bridge.SLOT_DEFAULTS.items():
+            self.bridge.set_slot_setting(self.active_slot, key, default)
+        self.refresh_setting_ui()
+        self._append(f"[系统] 已重置槽位{self.active_slot} 的全部调节项")
 
     def _append(self, line):
         self.log.configure(state="normal")
