@@ -886,6 +886,18 @@ class Bridge:
         self.log(f"{key} {name} = {value}")
         return value
 
+    def reset_all_devices(self):
+        """把当前所有已连接设备的参数恢复默认（新建方案时用）。"""
+        keys = self.connected_keys()
+        for key in keys:
+            entry = dict(self.devices.get(key) or {})
+            entry["settings"] = dict(self.DEVICE_DEFAULTS)
+            self.devices[key] = entry
+        if keys:
+            self._save_devices()
+            self.log(f"已重置 {len(keys)} 台设备的参数")
+        return keys
+
     def set_device_alias(self, key, alias):
         if not key:
             return ""

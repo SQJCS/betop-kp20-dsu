@@ -632,11 +632,14 @@ class App:
             self.reload_presets()
             return
         name = name.strip()
+        # 新建方案：先把所有已连接设备恢复默认，再保存
+        self.bridge.reset_all_devices()
+        self.refresh_setting_ui()
         if self.bridge.save_preset(name):
             self.reload_presets()
             self.preset_var.set(name)
-            self._flash(f"已保存「{name}」")
-            self._append(f"[系统] 方案已保存: {name}")
+            self._flash(f"已新建「{name}」")
+            self._append(f"[系统] 新建方案: {name}（参数已重置）")
         else:
             self._flash("没有手柄，未保存")
 
