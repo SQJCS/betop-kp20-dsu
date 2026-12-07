@@ -516,6 +516,50 @@ def stick8(v12):
     return max(0, min(255, int(round(v12 * 255.0 / 4095.0))))
 
 
+def _guid_str(g):
+    d = list(g.Data4)
+    return "{%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}" % (
+        g.Data1, g.Data2, g.Data3, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7])
+
+
+class _DEVPROPKEY(ctypes.Structure):
+    _fields_ = [("fmtid", _GUID), ("pid", wt.DWORD)]
+
+
+_CONTAINER_KEY = _DEVPROPKEY()
+_CONTAINER_KEY.fmtid = _GUID(
+    0x8C7ED206, 0x3F8A, 0x4827,
+    (wt.BYTE * 8)(0xB3, 0xAB, 0xAE, 0x9E, 0x1F, 0xAE, 0xFC, 0x6C))
+_CONTAINER_KEY.pid = 2
+
+try:
+    _cfg = ctypes.WinDLL("cfgmgr32")
+    _cfg.CM_Get_Device_Interface_PropertyW.argtypes = [
+        wt.LPCWSTR, ctypes.POINTER(_DEVPROPKEY), ctypes.POINTER(wt.ULONG),
+        ctypes.c_void_p, ctypes.POINTER(wt.ULONG), wt.ULONG]
+    _cfg.CM_Get_Device_Interface_PropertyW.restype = wt.ULONG
+except OSError:
+    _cfg = None
+
+
+def device_container_id(path):
+    """设备容器 ID（跨 USB 端口稳定），失败返回空串。"""
+    if not _cfg or not path:
+        return ""
+    buf = (ctypes.c_ubyte * 16)()
+    size = wt.ULONG(16)
+    ptype = wt.ULONG(0)
+    try:
+        ret = _cfg.CM_Get_Device_Interface_PropertyW(
+            path, ctypes.byref(_CONTAINER_KEY), ctypes.byref(ptype),
+            buf, ctypes.byref(size), 0)
+    except Exception:
+        return ""
+    if ret != 0 or size.value < 16:
+        return ""
+    return _guid_str(_GUID.from_buffer_copy(bytes(buf)))
+
+
 def device_key(ids, dev):
     """设备唯一键：优先序列号；没有序列号时用路径哈希兜底。
 
@@ -535,6 +579,9 @@ def device_key(ids, dev):
     serial = (getattr(dev, "serial", "") or "").strip()
     if serial:
         return f"{vidpid}|{product}|SN:{serial}"
+    cid = device_container_id(path)
+    if cid:
+        return f"{vidpid}|{product}|CID:{cid}"
     h = hashlib.sha1(path.encode("utf-8")).hexdigest()[:12]
     return f"{vidpid}|{product}|PATH:{h}"
 
@@ -886,6 +933,12 @@ class Bridge:
                         entry["alias"] = item["alias"]
         if entry:
             self.devices[key] = entry
+            # 有稳定键（CID/SN）后，清掉同型号的旧路径键
+            if "|CID:" in key or "|SN:" in key:
+                prefix = key.rsplit("|", 1)[0]
+                for old in list(self.devices):
+                    if "|PATH:" in old and old.rsplit("|", 1)[0] == prefix:
+                        self.devices.pop(old, None)
             self._save_devices()
             self.log(f"采纳设备配置: {key}")
 
