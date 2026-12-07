@@ -700,18 +700,18 @@ class Bridge:
         self.log(f"槽位{slot} {axis} = {value:.2f}")
         return g[axis]
 
-    def set_game_gain(self, game, axis, value):
+    def set_game_gain(self, game, axis, value, lo=0.2, hi=3.0):
         """把某个游戏的增益写进 games/<游戏exe>.json（保留其它键）。"""
         if not self.game_dir or not game:
             return None
         try:
-            value = max(0.2, min(3.0, float(value)))
+            value = max(lo, min(hi, float(value)))
         except (TypeError, ValueError):
             return None
         stem = os.path.splitext(game)[0]
         path = os.path.join(self.game_dir, stem + ".json")
         cfg = read_cfg(path)
-        cfg[axis] = round(value, 2)
+        cfg[axis] = round(value, 2) if hi <= 10 else round(value, 1)
         cfg.setdefault("_note", "saved by SwitchBridge")
         try:
             os.makedirs(self.game_dir, exist_ok=True)
@@ -806,6 +806,21 @@ class Bridge:
         gyro = [gyro[i] * c["gyro_sign"][i] for i in range(3)]
         accel = [accel[i] for i in c["accel_order"]]
         gyro = [gyro[i] for i in c["gyro_order"]]
+
+        # 姿势零点：把用户自然握持的角度当作水平（旋转加速度的俯仰分量）。
+        # 游戏用重力方向判断“上/下”时，这样手腕翻转就能产生和水平抬起一样的信号。
+        zero = 0.0
+        if game_cfg:
+            try:
+                zero = float(game_cfg.get("pitch_zero_deg", 0.0))
+            except (TypeError, ValueError):
+                zero = 0.0
+        if zero:
+            th = math.radians(zero)
+            cz, sz = math.cos(th), math.sin(th)
+            ay, az = accel[1], accel[2]
+            accel[1] = ay * cz - az * sz
+            accel[2] = ay * sz + az * cz
 
         gyro[1] *= float(c.get("yaw_gain", 1.0))
         gyro[0] *= float(c.get("pitch_gain", 1.0))
@@ -1129,10 +1144,12 @@ class Bridge:
                     "yaw_gain": float(cfg.get("yaw_gain", 1.0)),
                     "pitch_up_gain": float(cfg.get("pitch_up_gain", 1.0)),
                     "pitch_down_gain": float(cfg.get("pitch_down_gain", 1.0)),
+                    "pitch_zero_deg": float(cfg.get("pitch_zero_deg", 0.0)),
                 }
             except (TypeError, ValueError):
                 game_gains[g] = {"pitch_gain": 1.0, "yaw_gain": 1.0,
-                                 "pitch_up_gain": 1.0, "pitch_down_gain": 1.0}
+                                 "pitch_up_gain": 1.0, "pitch_down_gain": 1.0,
+                                 "pitch_zero_deg": 0.0}
         return {
             "running": bool(alive),
             "port": self.port,

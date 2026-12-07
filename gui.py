@@ -112,10 +112,14 @@ class GainSlider(tk.Canvas):
 
     MIN, MAX, STEP = 0.2, 3.0, 0.05
 
-    def __init__(self, parent, value, var, on_commit=None, width=100, height=18):
+    def __init__(self, parent, value, var, on_commit=None, width=100, height=18,
+                 minv=None, maxv=None, step=None):
         super().__init__(parent, width=width, height=height, bg=CARD,
                          highlightthickness=0, bd=0)
         self._cw, self._ch = width, height
+        self.MIN = self.MIN if minv is None else float(minv)
+        self.MAX = self.MAX if maxv is None else float(maxv)
+        self.STEP = self.STEP if step is None else float(step)
         self._var = var
         self.on_commit = on_commit
         self._value = self._clamp(value)
@@ -130,7 +134,7 @@ class GainSlider(tk.Canvas):
         try:
             v = float(v)
         except (TypeError, ValueError):
-            v = 1.0
+            v = 0.0 if self.MIN < 0 else 1.0
         v = max(self.MIN, min(self.MAX, v))
         return round(v / self.STEP) * self.STEP
 
@@ -187,8 +191,8 @@ class App:
         self.root = tk.Tk()
         self.root.report_callback_exception = self._tk_error
         self.root.title(f"{APP_NAME} — Switch 手柄体感桥")
-        self.root.geometry("900x820")
-        self.root.minsize(840, 760)
+        self.root.geometry("900x860")
+        self.root.minsize(840, 800)
         self.root.configure(bg=BG)
         try:
             self.root.iconbitmap(resource_path(os.path.join("assets", "icon.ico")))
@@ -274,11 +278,20 @@ class App:
                 slider_width=76 if c >= 4 else 96)
         self._current_games = []
 
+        tk.Label(card, text="姿势零点", font=("Segoe UI", 8), fg=MUTED, bg=CARD,
+                 anchor="w").grid(row=7, column=0, sticky="w", padx=(14, 6), pady=(4, 2))
+        tk.Label(card, text="把当前握持角度当水平（度，-90~90）",
+                 font=("Segoe UI", 8), fg=MUTED, bg=CARD, anchor="w").grid(
+                     row=7, column=1, sticky="w", padx=(0, 6), pady=(4, 2))
+        self.zero_ui = self._gain_cell(card, 7, 2, self._apply_zero,
+                                       slider_width=130, minv=-90, maxv=90,
+                                       step=1, entry_width=5, initial=0.0)
+
         self.vals = {}
         info = [("game", "游戏"), ("clients", "DSU 客户端"),
                 ("frames", "已读帧数"), ("age", "数据年龄")]
         for i, (key, label) in enumerate(info):
-            r, c = 7 + i // 2, (i % 2) * 2
+            r, c = 8 + i // 2, (i % 2) * 2
             tk.Label(card, text=label, font=("Segoe UI", 9), fg=MUTED,
                      bg=CARD, anchor="w").grid(row=r, column=c, sticky="w",
                                                padx=(14, 6), pady=3)
@@ -379,14 +392,16 @@ class App:
         self.root.lift()
         self.root.focus_force()
 
-    def _gain_cell(self, parent, row, col, on_apply, slider_width=96):
+    def _gain_cell(self, parent, row, col, on_apply, slider_width=96,
+                   minv=None, maxv=None, step=None, entry_width=4, initial=1.0):
         """滑块 + 输入框组合，拖拽/输入互相同步。"""
         frame = tk.Frame(parent, bg=CARD)
         frame.grid(row=row, column=col, padx=4, pady=2, sticky="w")
-        var = tk.StringVar(value="1.00")
-        slider = GainSlider(frame, 1.0, var, width=slider_width, height=18)
+        var = tk.StringVar(value=f"{initial:.2f}")
+        slider = GainSlider(frame, initial, var, width=slider_width, height=18,
+                            minv=minv, maxv=maxv, step=step)
         slider.grid(row=0, column=0, padx=(0, 6))
-        ent = tk.Entry(frame, textvariable=var, width=4, justify="center",
+        ent = tk.Entry(frame, textvariable=var, width=entry_width, justify="center",
                        bg="#0b0f18", fg=FG, insertbackground=FG, relief="flat",
                        highlightthickness=1, highlightbackground="#2a3550",
                        highlightcolor=ACCENT)
@@ -419,6 +434,12 @@ class App:
         if not self._current_games:
             return None
         return self.bridge.set_game_gain(self._current_games[0], axis, value)
+
+    def _apply_zero(self, value):
+        if not self._current_games:
+            return None
+        return self.bridge.set_game_gain(self._current_games[0], "pitch_zero_deg",
+                                         value, lo=-90.0, hi=90.0)
 
     def _append(self, line):
         self.log.configure(state="normal")
@@ -483,6 +504,16 @@ class App:
                 if games:
                     val = gg.get(games[0], {}).get(axis, 1.0)
                 self._set_gain_ui(ui, float(val))
+        zui = self.zero_ui
+        try:
+            zfocused = self.root.focus_get() is zui["ent"]
+        except Exception:
+            zfocused = False
+        if not zfocused and not zui["slider"].dragging:
+            zval = 0.0
+            if games:
+                zval = gg.get(games[0], {}).get("pitch_zero_deg", 0.0)
+            self._set_gain_ui(zui, float(zval))
         gtext = " / ".join(games) if games else "—"
         self.vals["game"].configure(
             text=gtext if len(gtext) <= 46 else gtext[:45] + "…")
