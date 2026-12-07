@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """SwitchBridge —— Switch 手柄体感桥（GUI + 托盘）。
 
-把 Switch 模式手柄的原生 IMU 通过 DSU(Cemuhook) 协议提供给游戏/模拟器。
+把手柄的硬件 IMU 通过 DSU(Cemuhook) 协议提供给游戏/模拟器。
 界面只负责开关和状态展示，真正的协议逻辑在 betop_dsu.py。
 """
 import logging

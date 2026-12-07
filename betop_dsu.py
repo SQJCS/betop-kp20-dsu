@@ -4,10 +4,10 @@
 
 原理
 ----
-鲲鹏20 在原生 Switch 模式下会把 IMU(陀螺仪+加速度计) 数据放进 HID 的
+鲲鹏20 在 Switch（NS）模式下会把 IMU(陀螺仪+加速度计) 数据放进 HID 的
 0x30 报文里(每帧 3 组采样)。Windows 上 SDL 能认出这只"假 Switch Pro"，
 但各家模拟器/移植版经由 SDL 的 motion 通道读不稳(表现为体感完全没反应)。
-旧版 yuzu 走的是原生 HID，所以能用。
+旧版 yuzu 直接操作 HID（不经过 SDL），所以能用。
 
 本程序走同一层：直接读 0x30 原始报文解出 IMU，再按 DSU 协议
 (127.0.0.1:26760, Cemuhook) 提供给游戏。SavageWind 的体感源里
@@ -1005,7 +1005,7 @@ def main():
     except Exception:
         pass
     ap = argparse.ArgumentParser(
-        description="把 Switch 模式手柄的原生 IMU 通过 DSU(Cemuhook) 提供给游戏/模拟器")
+        description="把手柄的硬件 IMU 通过 DSU(Cemuhook) 提供给游戏/模拟器")
     ap.add_argument("--config", default=os.path.join(os.path.dirname(
         os.path.abspath(__file__)), "betop_config.json"))
     ap.add_argument("--profile", default=None,
