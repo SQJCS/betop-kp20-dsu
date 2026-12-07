@@ -52,12 +52,16 @@ def autostart_command():
 
 
 def autostart_enabled():
+    return bool(current_autostart_command())
+
+
+def current_autostart_command():
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
             value, _ = winreg.QueryValueEx(key, RUN_NAME)
-            return bool(value)
+            return value or ""
     except OSError:
-        return False
+        return ""
 
 
 def set_autostart(enabled):
@@ -97,6 +101,9 @@ class App:
         self.bridge.log_sink = self.logq.put
         self.tray = None
         self._auto_state = autostart_enabled()
+        # 程序被移动/换了打包方式后，把旧路径的自启项修正为当前路径
+        if self._auto_state and current_autostart_command() != autostart_command():
+            set_autostart(True)
 
         self._build_ui()
         self.root.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
