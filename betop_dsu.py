@@ -552,6 +552,9 @@ class Bridge:
         self.pid_cache = {}        # 客户端端口 -> (游戏名, 时间)
         self.gains_path = (os.path.join(os.path.dirname(cfg_path), "slot_gains.json")
                            if cfg_path else "")
+        self.aliases_path = (os.path.join(os.path.dirname(cfg_path), "aliases.json")
+                             if cfg_path else "")
+        self.aliases = read_cfg(self.aliases_path) if self.aliases_path else {}
         self.slot_gains = read_cfg(self.gains_path) if self.gains_path else {}
 
     # ---------------- 日志 ----------------
@@ -740,6 +743,25 @@ class Bridge:
                 except (TypeError, ValueError):
                     pass
         return cfg
+
+    def slot_alias(self, slot):
+        return str(self.aliases.get(str(slot), ""))
+
+    def set_slot_alias(self, slot, name):
+        name = (name or "").strip()
+        if name:
+            self.aliases[str(slot)] = name
+        else:
+            self.aliases.pop(str(slot), None)
+        if self.aliases_path:
+            try:
+                with open(self.aliases_path, "w", encoding="utf-8") as f:
+                    json.dump(self.aliases, f, ensure_ascii=False, indent=2)
+                    f.write("\n")
+            except OSError:
+                pass
+        self.log(f"槽位{slot} 名称 = {name or '（默认）'}")
+        return name
 
     def set_slot_setting(self, slot, key, value):
         if key not in self.SLOT_RANGES:
@@ -1295,6 +1317,7 @@ class Bridge:
                 "slot": p.slot,
                 "ids": p.ids,
                 "product": p.product,
+                "alias": self.slot_alias(p.slot),
                 "profile": (os.path.basename(p.profile_path)
                             if p.profile_path else "(通用配置)"),
                 "frames": frames,

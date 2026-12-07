@@ -342,11 +342,17 @@ class App:
                           command=lambda s=slot: self.select_slot(s))
             b.pack(side="left", padx=(0, 4))
             self.slot_buttons.append(b)
-        self.slot_device = tk.Label(card, text="（空槽位）",
+        devrow = tk.Frame(card, bg=CARD)
+        devrow.grid(row=2, column=0, columnspan=4, sticky="w",
+                    padx=(14, 6), pady=(2, 4))
+        self.slot_device = tk.Label(devrow, text="（空槽位）",
                                     font=("Segoe UI", 13, "bold"),
                                     fg=DEVICE_FG, bg=CARD, anchor="w")
-        self.slot_device.grid(row=2, column=0, columnspan=4, sticky="w",
-                              padx=14, pady=(2, 4))
+        self.slot_device.pack(side="left")
+        tk.Button(devrow, text="重命名", font=("Segoe UI", 8), bg=SLOT_IDLE,
+                  fg=FG, activebackground="#37456b", activeforeground=FG,
+                  relief="flat", bd=0, padx=10, pady=2, cursor="hand2",
+                  command=self.rename_pad).pack(side="left", padx=(8, 0))
 
         self.setting_ui = {}
         tips = {
@@ -615,6 +621,22 @@ class App:
             self._flash(f"已保存「{name}」")
             self._append(f"[系统] 方案已保存: {name}")
 
+    def rename_pad(self):
+        slot = self.active_slot
+        st = self.bridge.status()
+        by_slot = {p["slot"]: p for p in (st.get("pads") or [])}
+        if slot not in by_slot:
+            self._flash("该槽位没有手柄")
+            return
+        cur = self.bridge.slot_alias(slot) or (by_slot[slot].get("product") or "")
+        name = simpledialog.askstring("重命名手柄",
+                                      "显示名称（留空恢复默认）：",
+                                      initialvalue=cur, parent=self.root)
+        if name is None:
+            return
+        self.bridge.set_slot_alias(slot, name)
+        self._flash("已重命名" if name.strip() else "已恢复默认名")
+
     def rename_preset(self):
         name = self.preset_var.get()
         if not name or name == PRESET_NEW:
@@ -706,7 +728,7 @@ class App:
             b.configure(text=(mark + "•") if slot in by_slot else mark)
         pad = by_slot.get(self.active_slot)
         if pad:
-            name = pad["product"] or pad["ids"]
+            name = pad.get("alias") or pad["product"] or pad["ids"]
             self.slot_device.configure(
                 text=name if len(name) <= 34 else name[:33] + "…",
                 fg=DEVICE_FG)
