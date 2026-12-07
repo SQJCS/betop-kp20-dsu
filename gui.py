@@ -29,6 +29,7 @@ MUTED = "#8d9ab3"
 ACCENT = "#38d0ff"
 PRESET_NEW = "＋ 新建方案…"
 GOLD = "#ffd166"
+DEVICE_FG = "#8fd7ff"
 TRACK = "#3d4d6b"
 SLOT_IDLE = "#2a3550"
 GREEN = "#4ade80"
@@ -343,7 +344,7 @@ class App:
             self.slot_buttons.append(b)
         self.slot_device = tk.Label(card, text="（空槽位）",
                                     font=("Segoe UI", 13, "bold"),
-                                    fg="#8fd7ff", bg=CARD, anchor="w")
+                                    fg=DEVICE_FG, bg=CARD, anchor="w")
         self.slot_device.grid(row=2, column=0, columnspan=4, sticky="w",
                               padx=14, pady=(2, 4))
 
@@ -707,7 +708,8 @@ class App:
         if pad:
             name = pad["product"] or pad["ids"]
             self.slot_device.configure(
-                text=name if len(name) <= 34 else name[:33] + "…", fg=FG)
+                text=name if len(name) <= 34 else name[:33] + "…",
+                fg=DEVICE_FG)
         else:
             self.slot_device.configure(text="（空槽位）", fg=MUTED)
         self.refresh_setting_ui()
