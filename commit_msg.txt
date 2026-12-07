@@ -1,5 +1,0 @@
-统一术语：原生 -> Switch Pro 兼容模式（HID 0x30）
-
-- 真 Pro 手柄才叫原生；北通/8BitDo 是固件模拟，且对 PC 并不原生（SDL 体感会超时）
-- README 增加术语约定表：NS 模式 / Switch Pro 兼容模式 / 硬件 IMU
-- 代码注释与 CLI 描述同步修改
