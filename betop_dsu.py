@@ -25,6 +25,7 @@ import ctypes.wintypes as wt
 import json
 import math
 import os
+import re
 import socket
 import struct
 import sys
@@ -77,8 +78,144 @@ def _i16(buf, off):
     return v - 65536 if v & 0x8000 else v
 
 
-def find_hid_paths():
-    """从注册表枚举 HID 接口路径(USB 优先)。"""
+def probe_030(dev, seconds=0.45):
+    """短时间读一下，看这个 HID 接口是否在发 Switch 的 0x30 报文。"""
+    end = time.perf_counter() + seconds
+    while time.perf_counter() < end:
+        try:
+            r = dev.read(80)
+        except OSError:
+            return False
+        if r and len(r) >= 49 and r[0] == 0x30:
+            return True
+    return False
+
+
+def list_devices():
+    """打印当前在位的 HID 接口，并标出哪些能当 Switch 手柄用。"""
+    entries = find_hid_entries()
+    print(f"当前在位 HID 接口 {len(entries)} 个：\n")
+    hit = 0
+    for path, ids in entries:
+        try:
+            dev = HidDevice(path)
+        except OSError:
+            continue
+        ok = probe_030(dev, 0.25)
+        dev.close()
+        if ok:
+            hit += 1
+            print(f"  ★ Switch 体感可用  {ids}")
+            print(f"                      {path}")
+        else:
+            print(f"    非 Switch 手柄     {ids}")
+    print(f"\n可用手柄: {hit} 个")
+    if not hit:
+        print("提示：手柄要切到 Switch/NS 模式并连上（接收器插好）。")
+
+
+class _GUID(ctypes.Structure):
+    _fields_ = [("Data1", wt.DWORD), ("Data2", wt.WORD), ("Data3", wt.WORD),
+                ("Data4", ctypes.c_ubyte * 8)]
+
+
+_HID_GUID = _GUID(0x4D1E55B2, 0xF16F, 0x11CF,
+                  (ctypes.c_ubyte * 8)(0x88, 0xCB, 0x00, 0x11, 0x11, 0x00,
+                                       0x00, 0x30))
+
+
+class _SP_DEVICE_INTERFACE_DATA(ctypes.Structure):
+    _fields_ = [("cbSize", wt.DWORD), ("InterfaceClassGuid", _GUID),
+                ("Flags", wt.DWORD), ("Reserved", ctypes.c_void_p)]
+
+
+class _SP_DEVICE_INTERFACE_DETAIL_DATA(ctypes.Structure):
+    _fields_ = [("cbSize", wt.DWORD), ("DevicePath", wt.WCHAR * 1)]
+
+
+def enumerate_present_hid():
+    """SetupAPI 枚举当前在位的 HID 接口（比注册表干净、快）。"""
+    try:
+        sa = ctypes.WinDLL("setupapi", use_last_error=True)
+    except OSError:
+        return None
+    sa.SetupDiGetClassDevsW.argtypes = [ctypes.POINTER(_GUID), wt.LPCWSTR,
+                                        wt.HWND, wt.DWORD]
+    sa.SetupDiGetClassDevsW.restype = wt.HANDLE
+    sa.SetupDiEnumDeviceInterfaces.argtypes = [wt.HANDLE, ctypes.c_void_p,
+                                               ctypes.POINTER(_GUID), wt.DWORD,
+                                               ctypes.c_void_p]
+    sa.SetupDiGetDeviceInterfaceDetailW.argtypes = [
+        wt.HANDLE, ctypes.c_void_p, ctypes.c_void_p, wt.DWORD,
+        ctypes.POINTER(wt.DWORD), ctypes.c_void_p]
+    sa.SetupDiDestroyDeviceInfoList.argtypes = [wt.HANDLE]
+
+    devs = sa.SetupDiGetClassDevsW(ctypes.byref(_HID_GUID), None, None,
+                                   0x00000002 | 0x00000010)  # PRESENT|DEVICEINTERFACE
+    if devs == wt.HANDLE(-1).value or not devs:
+        return None
+    out = []
+    idx = 0
+    try:
+        while True:
+            did = _SP_DEVICE_INTERFACE_DATA()
+            did.cbSize = ctypes.sizeof(did)
+            if not sa.SetupDiEnumDeviceInterfaces(devs, None,
+                                                  ctypes.byref(_HID_GUID), idx,
+                                                  ctypes.byref(did)):
+                break
+            idx += 1
+            need = wt.DWORD(0)
+            sa.SetupDiGetDeviceInterfaceDetailW(devs, ctypes.byref(did), None,
+                                                0, ctypes.byref(need), None)
+            if not need.value:
+                continue
+            buf = ctypes.create_string_buffer(need.value)
+            ctypes.cast(buf, ctypes.POINTER(wt.DWORD))[0] = \
+                ctypes.sizeof(_SP_DEVICE_INTERFACE_DETAIL_DATA)
+            if not sa.SetupDiGetDeviceInterfaceDetailW(
+                    devs, ctypes.byref(did), buf, need.value,
+                    ctypes.byref(need), None):
+                continue
+            addr = ctypes.addressof(buf) + ctypes.sizeof(wt.DWORD)
+            out.append(ctypes.wstring_at(addr))
+    finally:
+        sa.SetupDiDestroyDeviceInfoList(devs)
+    return out
+
+
+def _ids_from_path(path):
+    m = re.search(r"vid_([0-9a-fA-F]{4})&pid_([0-9a-fA-F]{4})", path)
+    if m:
+        return f"VID_{m.group(1).upper()}&PID_{m.group(2).upper()}"
+    return path
+
+
+def find_hid_entries():
+    """返回 [(path, "VID_xxxx&PID_yyyy"), ...]，只含当前在位的接口。
+
+    Switch 模式手柄（含伪装成 Pro 手柄的第三方手柄）排在最前，
+    其余 HID 设备也返回，由调用方用 0x30 报文探测筛选。
+    """
+    paths = enumerate_present_hid()
+    if paths is None:  # SetupAPI 不可用时退回注册表
+        paths = [p for p in _registry_hid_paths()]
+    out = [(p, _ids_from_path(p)) for p in paths]
+
+    def rank(item):
+        n = item[1].upper()
+        if n.startswith("VID_057E&PID_2009"):   # 任天堂 Pro / Switch 模式
+            return 0
+        if n.startswith("VID_20BC"):            # 北通
+            return 1
+        return 2
+
+    out.sort(key=lambda it: rank(it))
+    return out
+
+
+def _registry_hid_paths():
+    """注册表兜底枚举（可能包含历史残留，仅当 SetupAPI 失败时用）。"""
     import winreg
     out = []
     try:
@@ -93,11 +230,6 @@ def find_hid_paths():
         except OSError:
             break
         i += 1
-        up = name.upper()
-        if not (up.startswith("VID_057E&PID_2009") or
-                up.startswith("VID_20BC&PID_5158") or
-                up.startswith("VID_20BC&PID_5159")):
-            continue
         try:
             sub = winreg.OpenKey(root, name)
         except OSError:
@@ -111,11 +243,15 @@ def find_hid_paths():
             j += 1
             if not inst.lower().startswith(("7&", "8&", "9&")):
                 continue
-            path = "\\\\?\\hid#" + name.lower() + "#" + inst.lower() + "#" + HID_GUID
-            out.append(path)
+            out.append("\\\\?\\hid#" + name.lower() + "#" + inst.lower() + "#" + HID_GUID)
         sub.Close()
     root.Close()
     return out
+
+
+def find_hid_paths():
+    """兼容旧接口：只需要路径列表时用。"""
+    return [p for p, _ in find_hid_entries()]
 
 
 class HidDevice:
@@ -233,7 +369,9 @@ def stick8(v12):
 
 
 class Bridge:
-    def __init__(self, cfg, verbose=False, do_init=False, rate=180, cfg_path=None):
+    def __init__(self, cfg, verbose=False, do_init=False, rate=180, cfg_path=None,
+                 port=DSU_PORT):
+        self.port = port
         self.cfg = cfg
         self.cfg_path = cfg_path
         self.cfg_mtime = os.path.getmtime(cfg_path) if cfg_path and os.path.exists(cfg_path) else 0
@@ -253,16 +391,14 @@ class Bridge:
 
     # ---------------- HID 读取 ----------------
     def open_device(self):
-        for path in find_hid_paths():
+        for path, ids in find_hid_entries():
             try:
                 dev = HidDevice(path)
             except OSError:
                 continue
-            for _ in range(30):
-                r = dev.read(200)
-                if r and len(r) >= 49 and r[0] == 0x30:
-                    self.log(f"使用设备: {path}")
-                    return dev
+            if probe_030(dev, 0.45):
+                self.log(f"使用设备: {ids}  {path}")
+                return dev
             dev.close()
         return None
 
@@ -441,9 +577,9 @@ class Bridge:
             self.sock.ioctl(getattr(socket, "SIO_UDP_CONNRESET", 0x9800000C), False)
         except Exception:
             pass
-        self.sock.bind(("0.0.0.0", DSU_PORT))
+        self.sock.bind(("0.0.0.0", self.port))
         self.sock.settimeout(0.002)
-        self.log(f"DSU 服务已监听 0.0.0.0:{DSU_PORT}")
+        self.log(f"DSU 服务已监听 0.0.0.0:{self.port}")
 
         period = 1.0 / self.rate
         next_send = time.perf_counter()
@@ -566,18 +702,25 @@ def main():
             sys.stderr.reconfigure(encoding="utf-8")
     except Exception:
         pass
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(
+        description="把 Switch 模式手柄的原生 IMU 通过 DSU(Cemuhook) 提供给游戏/模拟器")
     ap.add_argument("--config", default=os.path.join(os.path.dirname(
         os.path.abspath(__file__)), "betop_config.json"))
     ap.add_argument("--rate", type=int, default=180)
+    ap.add_argument("--port", type=int, default=DSU_PORT, help="DSU 端口，默认 26760")
     ap.add_argument("--init", action="store_true", help="主动发送手柄初始化序列")
+    ap.add_argument("--list", action="store_true", help="列出 HID 设备并标出可用的手柄")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
 
+    if args.list:
+        list_devices()
+        return
+
     cfg = load_cfg(args.config)
     bridge = Bridge(cfg, verbose=args.verbose, do_init=args.init, rate=args.rate,
-                    cfg_path=args.config)
-    print("北通鲲鹏20 体感桥 (DSU) — Ctrl+C 退出")
+                    cfg_path=args.config, port=args.port)
+    print("Switch 手柄体感桥 (DSU) — Ctrl+C 退出")
     bridge.run()
 
 
