@@ -386,14 +386,23 @@ class App:
                        tip="恢复这一项的默认值").grid(
                            row=3 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
-        rb = tk.Button(card, text="⟲  重置所有调节项", font=("Segoe UI", 9, "bold"),
+        rbrow = tk.Frame(card, bg=CARD)
+        rbrow.grid(row=9, column=0, columnspan=2, sticky="w",
+                   padx=14, pady=(10, 2))
+        b1 = tk.Button(rbrow, text="⟲  重置当前槽位", font=("Segoe UI", 9, "bold"),
                        bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
                        activeforeground="#fff0f0", relief="solid", bd=1,
                        highlightthickness=1, highlightbackground="#8a5a5a",
-                       padx=14, pady=3, cursor="hand2",
-                       command=self.reset_all)
-        rb.grid(row=9, column=0, columnspan=2, sticky="w", padx=14, pady=(10, 2))
-        Tooltip(rb, "把当前槽位的 6 项参数全部恢复默认")
+                       padx=14, pady=3, cursor="hand2", command=self.reset_all)
+        b1.pack(side="left")
+        Tooltip(b1, "把当前槽位这台手柄的 6 项参数恢复默认")
+        b2 = tk.Button(rbrow, text="⟲  重置所有槽位", font=("Segoe UI", 9, "bold"),
+                       bg="#3a2b4a", fg="#e3d9ff", activebackground="#4b3760",
+                       activeforeground="#f3ecff", relief="solid", bd=1,
+                       highlightthickness=1, highlightbackground="#6f5a8a",
+                       padx=14, pady=3, cursor="hand2", command=self.reset_every_slot)
+        b2.pack(side="left", padx=(8, 0))
+        Tooltip(b2, "把所有已连接手柄的 6 项参数恢复默认")
 
         prow = 10
         pframe = tk.Frame(card, bg=CARD)
@@ -728,6 +737,14 @@ class App:
             self.btn_start.configure(state="normal", bg=ACCENT, fg="#0b0f18")
             self.btn_stop.configure(state="disabled", bg="#5a3333",
                                     disabledforeground="#9a8080")
+
+    def reset_every_slot(self):
+        keys = self.bridge.reset_all_devices()
+        self.refresh_setting_ui()
+        if keys:
+            self._flash(f"已重置 {len(keys)} 台设备")
+        else:
+            self._flash("没有手柄")
 
     def _append(self, line):
         self.log.configure(state="normal")

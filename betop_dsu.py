@@ -916,10 +916,48 @@ class Bridge:
         with self.pads_lock:
             return [p.key for p in self.pads if getattr(p, "key", "")]
 
+    def apply_active_preset_entry(self, key, pad):
+        """把当前方案里属于这台设备的条目应用到 devices。"""
+        name = self.active_preset_name()
+        if not name or not key:
+            return
+        path = os.path.join(self.presets_dir(), name + ".json")
+        if not os.path.exists(path):
+            return
+        data = read_cfg(path)
+        devs = data.get("devices")
+        entry = None
+        if devs is None:
+            conf = (data.get("slots") or {}).get(str(pad.slot))
+            if conf:
+                entry = {"settings": conf}
+        else:
+            entry = devs.get(key)
+        if not entry:
+            return
+        cur = dict(self.devices.get(key) or {})
+        cur["settings"] = dict(entry.get("settings") or {})
+        if entry.get("alias"):
+            cur["alias"] = entry["alias"]
+        self.devices[key] = cur
+        self._save_devices()
+        self.log(f"按方案恢复设备: {key}")
+
     def adopt_device(self, pad):
-        """新设备首次出现时：采纳旧槽位配置 / 当前方案里属于它的配置。"""
+        """设备接入时：应用当前方案；未知设备再尝试旧槽位配置。"""
         key = getattr(pad, "key", "")
-        if not key or key in self.devices:
+        if not key:
+            return
+        applied = getattr(self, "_session_applied", None)
+        if applied is None:
+            applied = self._session_applied = set()
+        if key not in applied:
+            applied.add(key)
+            try:
+                self.apply_active_preset_entry(key, pad)
+            except Exception as exc:
+                self.log(f"应用方案失败: {exc}")
+        if key in self.devices:
             return
         entry = {}
         settings = dict(self.slot_gains.get(str(pad.slot)) or {})
@@ -928,31 +966,10 @@ class Bridge:
             entry = {"settings": settings}
             if alias:
                 entry["alias"] = alias
-        name = self.active_preset_name()
-        if name:
-            path = os.path.join(self.presets_dir(), name + ".json")
-            data = read_cfg(path) if os.path.exists(path) else {}
-            devs = data.get("devices")
-            if devs is None:
-                conf = (data.get("slots") or {}).get(str(pad.slot))
-                if conf:
-                    entry["settings"] = conf
-            else:
-                item = devs.get(key)
-                if item:
-                    entry["settings"] = item.get("settings") or entry.get("settings")
-                    if item.get("alias"):
-                        entry["alias"] = item["alias"]
         if entry:
             self.devices[key] = entry
-            # 有稳定键（CID/SN）后，清掉同型号的旧路径键
-            if "|CID:" in key or "|SN:" in key:
-                prefix = key.rsplit("|", 1)[0]
-                for old in list(self.devices):
-                    if "|PATH:" in old and old.rsplit("|", 1)[0] == prefix:
-                        self.devices.pop(old, None)
             self._save_devices()
-            self.log(f"采纳设备配置: {key}")
+            self.log(f"采纳旧槽位配置: {key}")
 
     def migrate_slots(self):
         """旧的按槽位配置 -> 当前槽位上设备的配置（只做一次）。"""
