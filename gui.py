@@ -241,7 +241,7 @@ class App:
         self.state_lbl.grid(row=0, column=0, columnspan=4, sticky="w",
                             padx=14, pady=(12, 4))
 
-        headers = ["槽位", "手柄", "X 增益", "Y 增益", "X↑", "X↓"]
+        headers = ["槽位", "手柄", "上下 X", "左右 Y", "上↑", "下↓"]
         for c, h in enumerate(headers):
             tk.Label(card, text=h, font=("Segoe UI", 8), fg=MUTED, bg=CARD,
                      anchor="w").grid(row=1, column=c, sticky="w",
