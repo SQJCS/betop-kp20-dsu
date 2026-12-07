@@ -61,9 +61,25 @@ SavageWind 的体感源优先级是 *DSU server takes it first*，会绕过 SDL 
 | `--verbose` | 打印客户端连接与订阅事件 |
 | `--config x.json` | 指定轴映射配置 |
 
-## 配置 `betop_config.json`
+## 配置与设备 profile
 
-当前默认值是实测可用的组合：
+启动时按探测到的 VID/PID 自动加载 `profiles/<VID>_<PID>.json`，例如：
+
+```
+profiles/VID_057E_PID_2009.json    # 北通鲲鹏20 NS 模式（已验证）
+```
+
+加载顺序（后面的覆盖前面的）：
+
+```
+内置默认值  →  betop_config.json（通用兜底）  →  profiles/<VID>_<PID>.json（设备专用）
+```
+
+- 没有专用 profile 时，桥会打印「没有该设备的专用配置」，并只用 `betop_config.json`；
+- 换新手柄：跑一次 `校准体感.bat`，把结论写进对应的 `profiles/VID_xxxx_PID_yyyy.json` 即可；
+- 也可以用 `--profile xxx.json` 手动指定，方便测试不同映射。
+
+`betop_config.json` 当前内容（也是本机已验证的组合）：
 
 ```json
 {

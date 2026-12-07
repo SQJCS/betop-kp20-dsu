@@ -370,11 +370,17 @@ def stick8(v12):
 
 class Bridge:
     def __init__(self, cfg, verbose=False, do_init=False, rate=180, cfg_path=None,
-                 port=DSU_PORT):
+                 port=DSU_PORT, profile_override=None):
         self.port = port
         self.cfg = cfg
+        self.base_path = cfg_path
+        self.base_mtime = (os.path.getmtime(cfg_path)
+                           if cfg_path and os.path.exists(cfg_path) else 0)
+        self.profile_override = profile_override
+        self.profile_path = None
+        self.profile_mtime = 0
         self.cfg_path = cfg_path
-        self.cfg_mtime = os.path.getmtime(cfg_path) if cfg_path and os.path.exists(cfg_path) else 0
+        self.cfg_mtime = self.base_mtime
         self.verbose = verbose
         self.do_init = do_init
         self.rate = max(20, min(500, rate))
@@ -398,9 +404,36 @@ class Bridge:
                 continue
             if probe_030(dev, 0.45):
                 self.log(f"使用设备: {ids}  {path}")
+                self.select_profile(ids)
                 return dev
             dev.close()
         return None
+
+    def select_profile(self, ids):
+        """按 VID/PID 找设备专用配置；没有就用通用配置。"""
+        if self.profile_override:
+            path = self.profile_override
+        else:
+            path = profile_path_for(ids, os.path.dirname(self.base_path))
+        if path and os.path.exists(path):
+            self.profile_path = path
+            try:
+                self.profile_mtime = os.path.getmtime(path)
+            except OSError:
+                self.profile_mtime = 0
+            self.log(f"设备配置: {path}")
+        else:
+            self.profile_path = None
+            self.log(f"没有 {ids} 的专用配置，用 betop_config.json（可跑校准体感.bat 生成）")
+        self.refresh_cfg(log_it=False)
+
+    def refresh_cfg(self, log_it=True):
+        cfg = load_cfg(self.base_path)
+        if self.profile_path and os.path.exists(self.profile_path):
+            cfg.update(read_cfg(self.profile_path))
+        self.cfg = cfg
+        if log_it:
+            self.log("配置已热加载: " + json.dumps(cfg, ensure_ascii=False))
 
     def log(self, msg):
         print(time.strftime("[%H:%M:%S] ") + msg, flush=True)
@@ -607,16 +640,25 @@ class Bridge:
                     age = (time.perf_counter() - lr) if lr else -1
                     self.log(f"帧={fr} 客户端={len(self.clients)} "
                              f"数据年龄={age:.2f}s")
-                    if self.cfg_path:
+                    changed = False
+                    if self.base_path:
                         try:
-                            m = os.path.getmtime(self.cfg_path)
-                            if m != self.cfg_mtime:
-                                self.cfg_mtime = m
-                                self.cfg = load_cfg(self.cfg_path)
-                                self.log("配置已热加载: " + json.dumps(
-                                    self.cfg, ensure_ascii=False))
+                            m = os.path.getmtime(self.base_path)
+                            if m != self.base_mtime:
+                                self.base_mtime = m
+                                changed = True
                         except OSError:
                             pass
+                    if self.profile_path:
+                        try:
+                            m = os.path.getmtime(self.profile_path)
+                            if m != self.profile_mtime:
+                                self.profile_mtime = m
+                                changed = True
+                        except OSError:
+                            pass
+                    if changed:
+                        self.refresh_cfg()
 
     def push_clients(self, now):
         if not self.clients:
@@ -687,12 +729,31 @@ DEFAULT_CFG = {
 }
 
 
+def read_cfg(path):
+    """读一个 JSON 配置；不存在或坏了就返回空 dict。"""
+    if not path or not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception as exc:
+        print(f"[cfg] 读取配置失败 {path}: {exc}")
+        return {}
+
+
 def load_cfg(path):
     cfg = dict(DEFAULT_CFG)
-    if path and os.path.exists(path):
-        with open(path, "r", encoding="utf-8") as f:
-            cfg.update(json.load(f))
+    cfg.update(read_cfg(path))
     return cfg
+
+
+def profile_path_for(ids, base_dir):
+    """VID_057E&PID_2009 -> profiles/VID_057E_PID_2009.json"""
+    if not ids or not ids.upper().startswith("VID_"):
+        return None
+    name = ids.replace("&", "_").replace(" ", "") + ".json"
+    return os.path.join(base_dir, "profiles", name)
 
 
 def main():
@@ -706,6 +767,8 @@ def main():
         description="把 Switch 模式手柄的原生 IMU 通过 DSU(Cemuhook) 提供给游戏/模拟器")
     ap.add_argument("--config", default=os.path.join(os.path.dirname(
         os.path.abspath(__file__)), "betop_config.json"))
+    ap.add_argument("--profile", default=None,
+                    help="手动指定设备配置（默认按 VID/PID 自动找 profiles/）")
     ap.add_argument("--rate", type=int, default=180)
     ap.add_argument("--port", type=int, default=DSU_PORT, help="DSU 端口，默认 26760")
     ap.add_argument("--init", action="store_true", help="主动发送手柄初始化序列")
@@ -719,7 +782,8 @@ def main():
 
     cfg = load_cfg(args.config)
     bridge = Bridge(cfg, verbose=args.verbose, do_init=args.init, rate=args.rate,
-                    cfg_path=args.config, port=args.port)
+                    cfg_path=args.config, port=args.port,
+                    profile_override=args.profile)
     print("Switch 手柄体感桥 (DSU) — Ctrl+C 退出")
     bridge.run()
 
