@@ -81,6 +81,19 @@ SavageWind 的体感源优先级是 *DSU server takes it first*，会绕过 SDL 
 | `--verbose` | 打印客户端连接与订阅事件 |
 | `--config x.json` | 指定轴映射配置 |
 
+## 多手柄（DSU 多槽位）
+
+DSU 协议支持 4 个槽位（slot 0~3），本桥会把手柄按接入顺序分配：
+
+- 最多同时服务 **4 只手柄**，每只独立读线程、独立 profile（按 VID/PID + 产品串）；
+- 手柄拔掉后槽位自动释放，重新接入会重新分配；
+- GUI 里显示成 `①BTP-KP20D ②Wireless Gamepad` 这样；
+- 客户端按槽位订阅，各自只会收到自己那只手柄的数据。
+
+> ⚠️ **SavageWind 只订阅 slot 0**（其 DSU 客户端是单人的），所以多手柄要用在
+> **Cemu / Dolphin 这类支持多玩家的 DSU 客户端**上。想在塞尔达里双人玩，需要它的
+> Co-op 模组，那条路走 SDL 手柄，与本桥无关。
+
 ## 图形界面 / EXE
 
 `SwitchBridge.exe` 是带托盘的应用（PyInstaller **onedir** 打包，exe 约 2.6 MB，整目录约 18 MB）：

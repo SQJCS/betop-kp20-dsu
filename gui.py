@@ -295,9 +295,22 @@ class App:
             self.state_lbl.configure(text=f"● 运行中 · 端口 {st['port']}", fg=GREEN)
         else:
             self.state_lbl.configure(text="● 已停止", fg=RED)
-        self.vals["device"].configure(text=st["device"] or "—")
-        self.vals["product"].configure(text=st["product"] or "—")
-        self.vals["profile"].configure(text=st["profile"] or "—")
+        pads = st.get("pads") or []
+        if pads:
+            marks = "①②③④"
+            names = "  ".join(
+                f"{marks[p['slot']]}{p['product'] or p['ids']}" for p in pads)
+            dev = f"{len(pads)} 个"
+            prof = pads[0]["profile"]
+            if len(pads) > 1:
+                prof += f" +{len(pads) - 1}"
+        else:
+            names, dev, prof = "—", "—", "—"
+        self.vals["device"].configure(text=dev)
+        self.vals["product"].configure(
+            text=names if len(names) <= 46 else names[:45] + "…")
+        self.vals["profile"].configure(
+            text=prof if len(prof) <= 34 else prof[:33] + "…")
         self.vals["clients"].configure(text=str(st["clients"]))
         self.vals["frames"].configure(text=str(st["frames"]))
         age = st["age"]

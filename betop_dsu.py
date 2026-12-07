@@ -394,6 +394,26 @@ def stick8(v12):
     return max(0, min(255, int(round(v12 * 255.0 / 4095.0))))
 
 
+class Pad:
+    """一只 Switch 手柄，占用一个 DSU 槽位（0~3）。"""
+
+    def __init__(self, slot, path, ids, product):
+        self.slot = slot
+        self.path = path
+        self.ids = ids
+        self.product = product or ""
+        self.dev = None
+        self.state = None
+        self.last = 0.0
+        self.frames = 0
+        self.cfg = {}
+        self.profile_path = None
+        self.profile_mtime = 0.0
+        self.thread = None
+        self.active = True
+        self.lock = threading.Lock()
+
+
 class Bridge:
     def __init__(self, cfg, verbose=False, do_init=False, rate=180, cfg_path=None,
                  port=DSU_PORT, profile_override=None, bind="127.0.0.1"):
@@ -404,74 +424,23 @@ class Bridge:
         self.base_mtime = (os.path.getmtime(cfg_path)
                            if cfg_path and os.path.exists(cfg_path) else 0)
         self.profile_override = profile_override
-        self.profile_path = None
-        self.profile_mtime = 0
-        self.cfg_path = cfg_path
-        self.cfg_mtime = self.base_mtime
         self.verbose = verbose
         self.log_sink = None
-        self.device_ids = ""
-        self.device_product = ""
-        self._thread = None
-        self._reader_thread = None
-        self.do_init = do_init
         self.rate = max(20, min(500, rate))
         self.server_id = int.from_bytes(os.urandom(4), "little")
         self.lock = threading.Lock()
-        self.state = None
-        self.last_report = 0.0
+        self.pads = []
+        self.pads_lock = threading.Lock()
+        self.clients = {}          # addr -> (slot, last_seen)
         self.pkt = 0
-        self.clients = {}
         self.sock = None
-        self.running = True
-        self.hid = None
-        self.frames = 0
+        self.running = False
+        self._thread = None
+        self._manager_thread = None
+        self.seen = {}             # path -> (is_switch, last_probe)
+        self.do_init = do_init
 
-    # ---------------- HID 读取 ----------------
-    def open_device(self):
-        for path, ids in find_hid_entries():
-            try:
-                dev = HidDevice(path)
-            except OSError:
-                continue
-            if probe_030(dev, 0.45):
-                self.device_ids = ids
-                self.device_product = dev.product or ""
-                self.log(f"使用设备: {ids}  [{dev.product or '?'}]  {path}")
-                self.select_profile(ids, dev.product)
-                return dev
-            dev.close()
-        return None
-
-    def select_profile(self, ids, product=""):
-        """先找「VID_PID + 产品串」的专属配置，再退回同 ID 的通用配置。"""
-        if self.profile_override:
-            cands = [self.profile_override]
-        else:
-            cands = profile_candidates(ids, product, os.path.dirname(self.base_path))
-        for path in cands:
-            if path and os.path.exists(path):
-                self.profile_path = path
-                try:
-                    self.profile_mtime = os.path.getmtime(path)
-                except OSError:
-                    self.profile_mtime = 0
-                self.log(f"设备配置: {path}")
-                self.refresh_cfg(log_it=False)
-                return
-        self.profile_path = None
-        self.log(f"没有 {ids} [{product or '?'}] 的专用配置，"
-                 f"用 betop_config.json（可跑校准体感.bat 生成）")
-        self.refresh_cfg(log_it=False)
-
-    def refresh_cfg(self, log_it=True):
-        cfg = load_cfg(self.base_path)
-        if self.profile_path and os.path.exists(self.profile_path):
-            cfg.update(read_cfg(self.profile_path))
-        self.cfg = cfg
-        if log_it:
-            self.log("配置已热加载: " + json.dumps(cfg, ensure_ascii=False))
-
+    # ---------------- 日志 ----------------
     def log(self, msg):
         line = time.strftime("[%H:%M:%S] ") + msg
         sink = self.log_sink
@@ -483,50 +452,130 @@ class Bridge:
                 pass
         print(line, flush=True)
 
-    def send_init(self):
-        """参考 yuzu 的 Switch 手柄初始化序列(仅 --init 时使用)。"""
-        seq = [
-            bytes([0x80, 0x01]) + b"\x00" * 62,          # handshake
-            bytes([0x80, 0x02]) + b"\x00" * 62,          # high speed
-            bytes([0x80, 0x03]) + b"\x00" * 62,          # force USB
-            bytes([0x80, 0x04]) + b"\x00" * 62,          # enable timeout
-            bytes([0x01, 0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40, 0x03, 0x30]),
-            bytes([0x01, 0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40, 0x40, 0x01]),
-        ]
-        for pkt in seq:
-            ok, err = self.hid.write(pkt)
-            if self.verbose:
-                self.log(f"init 0x{pkt[1]:02x} ok={ok} err={err}")
-            time.sleep(0.05)
+    # ---------------- 设备管理 ----------------
+    def pad_cfg_for(self, ids, product):
+        """通用配置 + 该设备 profile（VID/PID + 产品串）。"""
+        cfg = dict(self.cfg)
+        prof = None
+        for cand in profile_candidates(ids, product, os.path.dirname(self.base_path)):
+            if cand and os.path.exists(cand):
+                prof = cand
+                cfg.update(read_cfg(cand))
+                break
+        return cfg, prof
 
-    def reader(self):
+    def pad_by_slot(self, slot):
+        with self.pads_lock:
+            for pad in self.pads:
+                if pad.slot == slot:
+                    return pad
+        return None
+
+    def add_pad(self, path, ids, dev):
+        with self.pads_lock:
+            used = {p.slot for p in self.pads}
+            slot = next((s for s in range(4) if s not in used), None)
+            if slot is None:
+                dev.close()
+                return
+            cfg, prof = self.pad_cfg_for(ids, dev.product)
+            pad = Pad(slot, path, ids, dev.product)
+            pad.dev = dev
+            pad.cfg = cfg
+            pad.profile_path = prof
+            if prof:
+                try:
+                    pad.profile_mtime = os.path.getmtime(prof)
+                except OSError:
+                    pass
+            self.pads.append(pad)
+            pad.thread = threading.Thread(target=self.pad_reader, args=(pad,),
+                                          daemon=True)
+            pad.thread.start()
+        self.log(f"手柄{slot}: {ids} [{pad.product or '?'}]" +
+                 (f"  配置: {os.path.basename(prof)}" if prof else "  配置: 通用"))
+
+    def drop_pad(self, pad):
+        pad.active = False
+        with self.pads_lock:
+            if pad in self.pads:
+                self.pads.remove(pad)
+        dev = pad.dev
+        pad.dev = None
+        if dev is not None:
+            try:
+                dev.close()
+            except Exception:
+                pass
+        if (pad.thread is not None and pad.thread.is_alive()
+                and pad.thread is not threading.current_thread()):
+            pad.thread.join(timeout=1.5)
+        self.log(f"手柄{pad.slot} 已断开")
+
+    def manager(self):
         while self.running:
-            dev = self.hid
-            if dev is None:
-                dev = self.open_device()
-                if dev is None:
-                    if self.running:
-                        self.log("未找到手柄，2 秒后重试…")
-                        time.sleep(2)
+            try:
+                entries = find_hid_entries()
+            except Exception:
+                entries = []
+            present = {path for path, _ in entries}
+            with self.pads_lock:
+                pads = list(self.pads)
+            for pad in pads:
+                if pad.path not in present:
+                    self.drop_pad(pad)
+            for path, ids in entries:
+                if not self.running:
+                    break
+                with self.pads_lock:
+                    if len(self.pads) >= 4:
+                        break
+                    if any(p.path == path for p in self.pads):
+                        continue
+                now = time.perf_counter()
+                ok, ts = self.seen.get(path, (False, 0.0))
+                if not ok and now - ts < 3.0:
                     continue
-                self.hid = dev
+                try:
+                    dev = HidDevice(path)
+                except OSError:
+                    self.seen[path] = (False, now)
+                    continue
+                if not probe_030(dev, 0.25):
+                    dev.close()
+                    self.seen[path] = (False, now)
+                    continue
+                self.seen[path] = (True, now)
                 if self.do_init:
                     try:
-                        self.send_init()
+                        self.send_init(dev)
                     except Exception as exc:
                         self.log(f"初始化失败: {exc}")
+                self.add_pad(path, ids, dev)
+            time.sleep(0.8)
+
+    def pad_reader(self, pad):
+        while self.running and pad.active:
+            dev = pad.dev
+            if dev is None:
+                try:
+                    dev = HidDevice(pad.path)
+                except OSError:
+                    time.sleep(1.0)
+                    continue
+                pad.dev = dev
             try:
                 r = dev.read(300)
             except OSError as exc:
-                if not self.running:
+                if not pad.active or not self.running:
                     break
-                self.log(f"读失败: {exc}")
+                self.log(f"手柄{pad.slot} 读失败: {exc}")
                 try:
                     dev.close()
                 except Exception:
                     pass
-                if self.hid is dev:
-                    self.hid = None
+                if pad.dev is dev:
+                    pad.dev = None
                 time.sleep(0.5)
                 continue
             if not r:
@@ -534,68 +583,83 @@ class Bridge:
             d = decode(r)
             if not d:
                 continue
-            with self.lock:
-                self.state = d
-                self.last_report = time.perf_counter()
-                self.frames += 1
+            with pad.lock:
+                pad.state = d
+                pad.last = time.perf_counter()
+                pad.frames += 1
+
+    def send_init(self, dev):
+        """参考 yuzu 的 Switch 手柄初始化序列(仅 --init 时使用)。"""
+        seq = [
+            bytes([0x80, 0x01]) + b"\x00" * 62,
+            bytes([0x80, 0x02]) + b"\x00" * 62,
+            bytes([0x80, 0x03]) + b"\x00" * 62,
+            bytes([0x80, 0x04]) + b"\x00" * 62,
+            bytes([0x01, 0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40, 0x03, 0x30]),
+            bytes([0x01, 0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40, 0x40, 0x01]),
+        ]
+        for pkt in seq:
+            ok, err = dev.write(pkt)
+            if self.verbose:
+                self.log(f"init 0x{pkt[1]:02x} ok={ok} err={err}")
+            time.sleep(0.05)
 
     # ---------------- DSU ----------------
-    def controller_info(self):
-        mac = bytes.fromhex(self.cfg.get("mac", "000000000000"))
-        return mac
-
-    def build_ports_reply(self, slot):
-        buf = bytearray(16 + 4 + 12)
-        put_header(buf, MSG_PORTS, self.server_id)
-        o = 20
-        buf[o + 0] = slot
-        buf[o + 1] = 2 if self.state else 0
-        buf[o + 2] = 2          # 完整陀螺仪
-        buf[o + 3] = 2          # 蓝牙(接收器)
-        buf[o + 4:o + 10] = self.controller_info()
-        buf[o + 10] = 5         # 电量满
-        buf[o + 11] = 0
-        return finalize(buf)
-
     def build_version_reply(self):
         buf = bytearray(16 + 4 + 2)
         put_header(buf, MSG_VERSION, self.server_id)
         struct.pack_into("<H", buf, 20, PROTO_VERSION)
         return finalize(buf)
 
+    def build_ports_reply(self, slot):
+        pad = self.pad_by_slot(slot)
+        buf = bytearray(16 + 4 + 12)
+        put_header(buf, MSG_PORTS, self.server_id)
+        o = 20
+        buf[o + 0] = slot
+        buf[o + 1] = 2 if (pad and pad.state) else 0
+        buf[o + 2] = 2
+        buf[o + 3] = 2
+        mac = b"\x00" * 6
+        if pad:
+            try:
+                mac = bytes.fromhex(pad.cfg.get("mac", "000000000000"))
+            except ValueError:
+                mac = b"\x00" * 6
+        buf[o + 4:o + 10] = mac
+        buf[o + 10] = 0x05
+        buf[o + 11] = 0
+        return finalize(buf)
+
     def build_pad(self, slot):
+        pad = self.pad_by_slot(slot)
+        if pad is None:
+            return None
+        with pad.lock:
+            st = pad.state
+            pad.frames = pad.frames
         with self.lock:
-            st = self.state
             self.pkt = (self.pkt + 1) & 0xFFFFFFFF
             pkt = self.pkt
-            last = self.last_report
         if st is None:
             return None
-        c = self.cfg
+        c = pad.cfg
         ax, ay, az, gx, gy, gz = st["imu"][0]
-        # 加速度 g
         accel = [ax * SW_ACCEL_G, ay * SW_ACCEL_G, az * SW_ACCEL_G]
-        # 陀螺仪 °/s
         gyro = [gx * SW_GYRO_DPS, gy * SW_GYRO_DPS, gz * SW_GYRO_DPS]
-        # 应用轴映射/符号
         accel = [accel[i] * c["accel_sign"][i] for i in range(3)]
         gyro = [gyro[i] * c["gyro_sign"][i] for i in range(3)]
         accel = [accel[i] for i in c["accel_order"]]
         gyro = [gyro[i] for i in c["gyro_order"]]
 
-        # 水平转向增益：只放大直读的偏航通道(w1 -> 游戏 Z)，不动俯仰/侧倾
         gyro[1] *= float(c.get("yaw_gain", 1.0))
 
-        # 模拟新版游戏的 "Lean to turn"：把侧倾(roll)换算成绕世界竖直轴的转向。
-        # 0.7.0-beta.1 没有这个选项，这里自己补上。
-        # 用重力方向把世界竖直轴换算到游戏体内坐标，再叠加到角速度上。
         lean = float(c.get("lean_gain", 0.0))
         if lean:
-            # 游戏体内坐标: X=右, Y=前, Z=上；DSU 加速度 a 对应 (a0, -a2, a1)
             ux, uy, uz = -accel[0], accel[2], -accel[1]
             n = math.sqrt(ux * ux + uy * uy + uz * uz) or 1.0
             ux, uy, uz = ux / n, uy / n, uz / n
-            omega = -lean * gyro[2]          # 右倾(正) -> 右转(负)
+            omega = -lean * gyro[2]
             dx, dy, dz = omega * ux, omega * uy, omega * uz
             gyro[0] += dx
             gyro[1] -= dz
@@ -634,7 +698,10 @@ class Bridge:
         buf[o + 1] = 2
         buf[o + 2] = 2
         buf[o + 3] = 2
-        buf[o + 4:o + 10] = self.controller_info()
+        try:
+            buf[o + 4:o + 10] = bytes.fromhex(c.get("mac", "000000000000"))
+        except ValueError:
+            buf[o + 4:o + 10] = b"\x00" * 6
         buf[o + 10] = 0x05
         buf[o + 11] = 1
         struct.pack_into("<I", buf, o + 12, pkt)
@@ -646,13 +713,13 @@ class Bridge:
         buf[o + 21] = ly
         buf[o + 22] = rx
         buf[o + 23] = ry
-        # 模拟量按键: Y B A X R1 L1 R2 L2
         ana = [255 if st["y"] else 0, 255 if st["b"] else 0,
                255 if st["a"] else 0, 255 if st["x"] else 0,
                255 if st["r"] else 0, 255 if st["l"] else 0,
                255 if st["zr"] else 0, 255 if st["zl"] else 0]
         struct.pack_into("<8B", buf, o + 24, *ana)
-        struct.pack_into("<Q", buf, o + 48, int(time.perf_counter() * 1_000_000) & 0xFFFFFFFFFFFFFFFF)
+        struct.pack_into("<Q", buf, o + 48,
+                         int(time.perf_counter() * 1_000_000) & 0xFFFFFFFFFFFFFFFF)
         struct.pack_into("<3f", buf, o + 56, accel[0], accel[1], accel[2])
         struct.pack_into("<3f", buf, o + 68, gyro[0], gyro[1], gyro[2])
         return finalize(buf)
@@ -660,7 +727,6 @@ class Bridge:
     def serve(self):
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        # Windows: 客户端关闭后不要再把 ICMP 不可达变成 ConnectionReset
         try:
             sock.ioctl(getattr(socket, "SIO_UDP_CONNRESET", 0x9800000C), False)
         except Exception:
@@ -670,8 +736,7 @@ class Bridge:
         self.sock = sock
         self.log(f"DSU 服务已监听 {self.bind}:{self.port}")
 
-        # Windows 默认计时器精度约 15.6ms，socket 的 1~2ms 超时会被向上取整，
-        # 导致发送节奏被拖到 ~60Hz。提到 1ms 才能稳定跑满目标频率。
+        # Windows 默认计时器精度约 15.6ms，短超时会被向上取整，发送节奏会被拖慢
         timer_raised = False
         try:
             winmm = ctypes.WinDLL("winmm")
@@ -691,7 +756,6 @@ class Bridge:
                 except socket.timeout:
                     data = None
                 except OSError:
-                    # 客户端忽然消失 / socket 被关闭
                     data = None
                 if self.sock is not sock or not self.running:
                     break
@@ -700,37 +764,18 @@ class Bridge:
 
                 now = time.perf_counter()
                 if now >= next_send:
-                    # 落后太多时不要补发一串，直接对齐当前时间
                     if now - next_send > 0.1:
                         next_send = now
                     next_send += period
                     self.push_clients(now)
                     if now - last_stat > 5.0:
                         last_stat = now
-                        with self.lock:
-                            fr, lr = self.frames, self.last_report
-                        age = (time.perf_counter() - lr) if lr else -1
-                        self.log(f"帧={fr} 客户端={len(self.clients)} "
-                             f"数据年龄={age:.2f}s")
-                    changed = False
-                    if self.base_path:
-                        try:
-                            m = os.path.getmtime(self.base_path)
-                            if m != self.base_mtime:
-                                self.base_mtime = m
-                                changed = True
-                        except OSError:
-                            pass
-                    if self.profile_path:
-                        try:
-                            m = os.path.getmtime(self.profile_path)
-                            if m != self.profile_mtime:
-                                self.profile_mtime = m
-                                changed = True
-                        except OSError:
-                            pass
-                    if changed:
-                        self.refresh_cfg()
+                        with self.pads_lock:
+                            pads = list(self.pads)
+                        pcs = ", ".join(
+                            f"{p.slot}:{p.product or '?'}" for p in pads) or "无"
+                        self.log(f"手柄={len(pads)} [{pcs}] 客户端={len(self.clients)}")
+                        self.reload_cfg()
         finally:
             if timer_raised:
                 try:
@@ -738,26 +783,56 @@ class Bridge:
                 except Exception:
                     pass
 
+    def reload_cfg(self):
+        changed = False
+        if self.base_path:
+            try:
+                m = os.path.getmtime(self.base_path)
+                if m != self.base_mtime:
+                    self.base_mtime = m
+                    self.cfg = load_cfg(self.base_path)
+                    changed = True
+            except OSError:
+                pass
+        with self.pads_lock:
+            pads = list(self.pads)
+        for pad in pads:
+            try:
+                if pad.profile_path:
+                    m = os.path.getmtime(pad.profile_path)
+                    if m != pad.profile_mtime:
+                        pad.profile_mtime = m
+                        pad.cfg, _ = self.pad_cfg_for(pad.ids, pad.product)
+                        changed = True
+                elif changed:
+                    pad.cfg, _ = self.pad_cfg_for(pad.ids, pad.product)
+            except OSError:
+                pass
+        if changed:
+            self.log("配置已热加载")
+
     def push_clients(self, now):
         if not self.clients:
             return
-        pkt = self.build_pad(0)
-        if pkt is None:
-            return
-        dead = [a for a, t in self.clients.items() if now - t > 5.0]
+        dead = [a for a, (s, t) in self.clients.items() if now - t > 5.0]
         for a in dead:
             del self.clients[a]
-        for a in list(self.clients):
-            try:
-                if self.sock is not None:
-                    self.sock.sendto(pkt, a)
-            except OSError:
-                pass
+        by_slot = {}
+        for addr, (slot, _t) in self.clients.items():
+            by_slot.setdefault(slot, []).append(addr)
+        for slot, addrs in by_slot.items():
+            pkt = self.build_pad(slot)
+            if pkt is None:
+                continue
+            for addr in addrs:
+                try:
+                    if self.sock is not None:
+                        self.sock.sendto(pkt, addr)
+                except OSError:
+                    pass
 
     def handle_request(self, data, addr):
-        if data[0:4] != b"DSUC":
-            return
-        if self.sock is None:
+        if data[0:4] != b"DSUC" or self.sock is None:
             return
         msg_type = struct.unpack_from("<I", data, 16)[0]
         if msg_type == MSG_VERSION:
@@ -772,46 +847,40 @@ class Bridge:
             if self.verbose:
                 self.log(f"端口列表 <- {addr}")
         elif msg_type == MSG_PAD:
-            self.clients[addr] = time.perf_counter()
+            slot = data[21] if len(data) >= 22 else 0
+            slot = min(max(slot, 0), 3)
+            self.clients[addr] = (slot, time.perf_counter())
             if self.verbose:
-                self.log(f"订阅体感 <- {addr}")
-        elif msg_type in (0x110001, 0x110002):
-            pass
+                self.log(f"订阅体感 <- {addr} slot={slot}")
 
+    # ---------------- 生命周期 ----------------
     def run(self):
-        self._reader_thread = threading.Thread(target=self.reader, daemon=True)
-        self._reader_thread.start()
+        self.running = True
+        self._manager_thread = threading.Thread(target=self.manager, daemon=True)
+        self._manager_thread.start()
         try:
             self.serve()
         except KeyboardInterrupt:
             pass
         finally:
             self.running = False
-            if self.hid:
-                try:
-                    self.hid.close()
-                except Exception:
-                    pass
-                self.hid = None
 
-    # ---------------- GUI 用的生命周期接口 ----------------
     def start(self):
         if self._thread and self._thread.is_alive():
             return
-        if self._reader_thread and self._reader_thread.is_alive():
+        if self._manager_thread and self._manager_thread.is_alive():
             self.stop()
         self.running = True
-        self.state = None
         self.clients.clear()
         self.sock = None
-        self.hid = None
+        self.seen.clear()
         self._thread = threading.Thread(target=self._run_guarded, daemon=True)
         self._thread.start()
 
     def _run_guarded(self):
         try:
             self.run()
-        except Exception as exc:  # 端口占用等
+        except Exception as exc:
             self.running = False
             self.log(f"体感桥异常退出: {exc}")
 
@@ -824,38 +893,55 @@ class Bridge:
                 sock.close()
             except Exception:
                 pass
-        hid = self.hid
-        self.hid = None
-        if hid is not None:
-            try:
-                hid.close()
-            except Exception:
-                pass
-        for th in (self._thread, self._reader_thread):
+        with self.pads_lock:
+            pads = list(self.pads)
+            self.pads.clear()
+        for pad in pads:
+            pad.active = False
+            dev = pad.dev
+            pad.dev = None
+            if dev is not None:
+                try:
+                    dev.close()
+                except Exception:
+                    pass
+        for th in (self._thread, self._manager_thread) + tuple(
+                p.thread for p in pads if p.thread):
             if th is not None and th.is_alive() and th is not threading.current_thread():
-                th.join(timeout=2.5)
+                th.join(timeout=2.0)
         self.clients.clear()
-        self.state = None
-        self.last_report = 0.0
 
     def status(self):
-        with self.lock:
-            frames = self.frames
-            last = self.last_report
+        with self.pads_lock:
+            pads = sorted(self.pads, key=lambda p: p.slot)
+        now = time.perf_counter()
+        info = []
+        for p in pads:
+            with p.lock:
+                frames = p.frames
+                age = (now - p.last) if p.last else None
+            info.append({
+                "slot": p.slot,
+                "ids": p.ids,
+                "product": p.product,
+                "profile": (os.path.basename(p.profile_path)
+                            if p.profile_path else "(通用配置)"),
+                "frames": frames,
+                "age": age,
+            })
         alive = self._thread is not None and self._thread.is_alive()
         return {
             "running": bool(alive),
             "port": self.port,
-            "device": self.device_ids,
-            "product": self.device_product,
-            "profile": (os.path.basename(self.profile_path)
-                        if self.profile_path else "(通用配置)"),
+            "pads": info,
+            "device": f"{len(info)} 个手柄" if info else "",
+            "product": " / ".join(p["product"] or "?" for p in info),
+            "profile": " / ".join(p["profile"] for p in info),
             "clients": len(self.clients),
-            "frames": frames,
-            "age": (time.perf_counter() - last) if last else None,
+            "frames": sum(p["frames"] for p in info),
+            "age": min((p["age"] for p in info if p["age"] is not None),
+                       default=None),
         }
-
-
 DEFAULT_CFG = {
     # 默认按 Switch 规范轴向：X 右、Y 前、Z 上（多数正规 Switch 手柄如此）。
     # 游戏侧把包里的 (pitch,yaw,roll) 变成 (w0, w2, -w1)，
