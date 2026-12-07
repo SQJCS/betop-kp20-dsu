@@ -841,6 +841,24 @@ class Bridge:
         self.log(f"已加载方案: {name}")
         return True
 
+    def rename_preset(self, old, new):
+        d = self.presets_dir()
+        new = (new or "").strip()
+        if not d or not old or not new or old == new:
+            return False
+        src = os.path.join(d, old + ".json")
+        dst = os.path.join(d, new + ".json")
+        if not os.path.exists(src) or os.path.exists(dst):
+            return False
+        try:
+            os.rename(src, dst)
+        except OSError:
+            return False
+        if self.active_preset_name() == old:
+            self.set_active_preset(new)
+        self.log(f"方案已重命名: {old} -> {new}")
+        return True
+
     def delete_preset(self, name):
         d = self.presets_dir()
         if not d:

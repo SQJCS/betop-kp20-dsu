@@ -389,22 +389,27 @@ class App:
         Tooltip(rb, "把当前槽位的 6 项参数全部恢复默认")
 
         prow = 10
-        tk.Label(card, text="方案", font=("Segoe UI", 9), fg=MUTED, bg=CARD,
-                 anchor="w").grid(row=prow, column=0, sticky="w", padx=(14, 6),
-                                  pady=(8, 2))
+        pframe = tk.Frame(card, bg=CARD)
+        pframe.grid(row=prow, column=0, columnspan=4, sticky="w",
+                    padx=(14, 6), pady=(8, 2))
+        tk.Label(pframe, text="方案：", font=("Segoe UI", 9), fg=MUTED,
+                 bg=CARD).pack(side="left", padx=(0, 3))
         self.preset_var = tk.StringVar(value="")
-        self.preset_box = ttk.Combobox(card, textvariable=self.preset_var,
+        self.preset_box = ttk.Combobox(pframe, textvariable=self.preset_var,
                                        values=[], width=22, state="readonly")
-        self.preset_box.grid(row=prow, column=1, sticky="w", padx=(0, 8), pady=(8, 2))
+        self.preset_box.pack(side="left")
         self.preset_box.bind("<<ComboboxSelected>>", self._on_preset_selected)
-        self.saved_lbl = tk.Label(card, text="", font=("Segoe UI", 9),
+        self._button(pframe, "保存", self.save_preset, "#3a4358").pack(
+            side="left", padx=(6, 0))
+        self._button(pframe, "另存为", self.save_preset_as, "#3a4358").pack(
+            side="left", padx=(4, 0))
+        self._button(pframe, "重命名", self.rename_preset, "#3a4358").pack(
+            side="left", padx=(4, 0))
+        self._button(pframe, "删除", self.delete_preset, "#3a4358").pack(
+            side="left", padx=(4, 0))
+        self.saved_lbl = tk.Label(pframe, text="", font=("Segoe UI", 9),
                                   fg=GREEN, bg=CARD, anchor="w")
-        self.saved_lbl.grid(row=prow, column=3, sticky="w", padx=(8, 0), pady=(8, 2))
-        pb = tk.Frame(card, bg=CARD)
-        pb.grid(row=prow, column=2, sticky="w", pady=(8, 2))
-        self._button(pb, "保存", self.save_preset, "#3a4358").pack(side="left")
-        self._button(pb, "另存为", self.save_preset_as, "#3a4358").pack(side="left", padx=6)
-        self._button(pb, "删除", self.delete_preset, "#3a4358").pack(side="left")
+        self.saved_lbl.pack(side="left", padx=(8, 0))
 
         btns = tk.Frame(self.root, bg=BG)
         btns.pack(fill="x", padx=20, pady=(4, 8))
@@ -606,6 +611,23 @@ class App:
             self.preset_var.set(name)
             self._flash(f"已保存「{name}」")
             self._append(f"[系统] 方案已保存: {name}")
+
+    def rename_preset(self):
+        name = self.preset_var.get()
+        if not name or name == PRESET_NEW:
+            return
+        new = simpledialog.askstring("重命名方案", "新名称：",
+                                     initialvalue=name, parent=self.root)
+        if not new or not new.strip() or new.strip() == name:
+            return
+        new = new.strip()
+        if self.bridge.rename_preset(name, new):
+            self.reload_presets()
+            self.preset_var.set(new)
+            self._flash(f"已重命名为「{new}」")
+        else:
+            messagebox.showwarning("重命名失败", "名字已存在或方案不存在",
+                                   parent=self.root)
 
     def delete_preset(self):
         name = self.preset_var.get()
