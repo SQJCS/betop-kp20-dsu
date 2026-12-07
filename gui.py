@@ -187,8 +187,8 @@ class App:
         self.root = tk.Tk()
         self.root.report_callback_exception = self._tk_error
         self.root.title(f"{APP_NAME} — Switch 手柄体感桥")
-        self.root.geometry("760x820")
-        self.root.minsize(700, 760)
+        self.root.geometry("900x820")
+        self.root.minsize(840, 760)
         self.root.configure(bg=BG)
         try:
             self.root.iconbitmap(resource_path(os.path.join("assets", "icon.ico")))
@@ -241,7 +241,7 @@ class App:
         self.state_lbl.grid(row=0, column=0, columnspan=4, sticky="w",
                             padx=14, pady=(12, 4))
 
-        headers = ["槽位", "手柄", "X 增益", "Y 增益"]
+        headers = ["槽位", "手柄", "X 增益", "Y 增益", "X↑", "X↓"]
         for c, h in enumerate(headers):
             tk.Label(card, text=h, font=("Segoe UI", 8), fg=MUTED, bg=CARD,
                      anchor="w").grid(row=1, column=c, sticky="w",
@@ -267,9 +267,11 @@ class App:
                                    bg=CARD, anchor="w", width=21)
         self.game_label.grid(row=6, column=1, sticky="w", padx=(0, 6), pady=(4, 2))
         self.game_gain_ui = {}
-        for c, axis in ((2, "pitch_gain"), (3, "yaw_gain")):
+        for c, axis in ((2, "pitch_gain"), (3, "yaw_gain"),
+                        (4, "pitch_up_gain"), (5, "pitch_down_gain")):
             self.game_gain_ui[axis] = self._gain_cell(
-                card, 6, c, lambda v, a=axis: self._apply_game_gain(a, v))
+                card, 6, c, lambda v, a=axis: self._apply_game_gain(a, v),
+                slider_width=76 if c >= 4 else 96)
         self._current_games = []
 
         self.vals = {}
@@ -377,12 +379,12 @@ class App:
         self.root.lift()
         self.root.focus_force()
 
-    def _gain_cell(self, parent, row, col, on_apply):
+    def _gain_cell(self, parent, row, col, on_apply, slider_width=96):
         """滑块 + 输入框组合，拖拽/输入互相同步。"""
         frame = tk.Frame(parent, bg=CARD)
         frame.grid(row=row, column=col, padx=4, pady=2, sticky="w")
         var = tk.StringVar(value="1.00")
-        slider = GainSlider(frame, 1.0, var, width=96, height=18)
+        slider = GainSlider(frame, 1.0, var, width=slider_width, height=18)
         slider.grid(row=0, column=0, padx=(0, 6))
         ent = tk.Entry(frame, textvariable=var, width=4, justify="center",
                        bg="#0b0f18", fg=FG, insertbackground=FG, relief="flat",
@@ -470,7 +472,7 @@ class App:
         self._current_games = games
         self.game_label.configure(text=(games[0] if games else "—"))
         gg = st.get("game_gains") or {}
-        for axis in ("pitch_gain", "yaw_gain"):
+        for axis in ("pitch_gain", "yaw_gain", "pitch_up_gain", "pitch_down_gain"):
             ui = self.game_gain_ui[axis]
             try:
                 focused = self.root.focus_get() is ui["ent"]

@@ -828,6 +828,13 @@ class Bridge:
             gyro[2] *= float(game_cfg.get("roll_sign", 1))
             gyro[1] *= float(game_cfg.get("yaw_gain", 1.0))
             gyro[0] *= float(game_cfg.get("pitch_gain", 1.0))
+            # 上下分开增益：游戏对「上/下」的判定阈值可能不对称
+            up_gain = float(game_cfg.get("pitch_up_gain", 1.0))
+            down_gain = float(game_cfg.get("pitch_down_gain", 1.0))
+            if gyro[0] > 0:
+                gyro[0] *= up_gain
+            else:
+                gyro[0] *= down_gain
 
         # 槽位级增益：GUI 里每个槽位单独调的 X/Y 灵敏度
         slot_pitch, slot_yaw = self.slot_gain(slot)
@@ -1120,9 +1127,12 @@ class Bridge:
                 game_gains[g] = {
                     "pitch_gain": float(cfg.get("pitch_gain", 1.0)),
                     "yaw_gain": float(cfg.get("yaw_gain", 1.0)),
+                    "pitch_up_gain": float(cfg.get("pitch_up_gain", 1.0)),
+                    "pitch_down_gain": float(cfg.get("pitch_down_gain", 1.0)),
                 }
             except (TypeError, ValueError):
-                game_gains[g] = {"pitch_gain": 1.0, "yaw_gain": 1.0}
+                game_gains[g] = {"pitch_gain": 1.0, "yaw_gain": 1.0,
+                                 "pitch_up_gain": 1.0, "pitch_down_gain": 1.0}
         return {
             "running": bool(alive),
             "port": self.port,
