@@ -504,6 +504,9 @@ class Bridge:
         self.game_dir = os.path.join(os.path.dirname(cfg_path), "games") if cfg_path else ""
         self.games = {}            # 游戏名 -> (cfg, mtime)
         self.pid_cache = {}        # 客户端端口 -> (游戏名, 时间)
+        self.gains_path = (os.path.join(os.path.dirname(cfg_path), "slot_gains.json")
+                           if cfg_path else "")
+        self.slot_gains = read_cfg(self.gains_path) if self.gains_path else {}
 
     # ---------------- 日志 ----------------
     def log(self, msg):
@@ -669,6 +672,58 @@ class Bridge:
                 self.log(f"init 0x{pkt[1]:02x} ok={ok} err={err}")
             time.sleep(0.05)
 
+    def slot_gain(self, slot):
+        """返回该槽位的 (pitch_gain, yaw_gain)。"""
+        g = self.slot_gains.get(str(slot)) or {}
+        try:
+            return float(g.get("pitch_gain", 1.0)), float(g.get("yaw_gain", 1.0))
+        except (TypeError, ValueError):
+            return 1.0, 1.0
+
+    def set_slot_gain(self, slot, axis, value):
+        """设置并持久化某槽位的 pitch_gain / yaw_gain（0.2~3.0）。"""
+        try:
+            value = max(0.2, min(3.0, float(value)))
+        except (TypeError, ValueError):
+            return None
+        key = str(slot)
+        g = dict(self.slot_gains.get(key) or {})
+        g[axis] = round(value, 2)
+        self.slot_gains[key] = g
+        if self.gains_path:
+            try:
+                with open(self.gains_path, "w", encoding="utf-8") as f:
+                    json.dump(self.slot_gains, f, ensure_ascii=False, indent=2)
+                    f.write("\n")
+            except OSError:
+                pass
+        self.log(f"槽位{slot} {axis} = {value:.2f}")
+        return g[axis]
+
+    def set_game_gain(self, game, axis, value):
+        """把某个游戏的增益写进 games/<游戏exe>.json（保留其它键）。"""
+        if not self.game_dir or not game:
+            return None
+        try:
+            value = max(0.2, min(3.0, float(value)))
+        except (TypeError, ValueError):
+            return None
+        stem = os.path.splitext(game)[0]
+        path = os.path.join(self.game_dir, stem + ".json")
+        cfg = read_cfg(path)
+        cfg[axis] = round(value, 2)
+        cfg.setdefault("_note", "saved by SwitchBridge")
+        try:
+            os.makedirs(self.game_dir, exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(cfg, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+        except OSError:
+            return None
+        self.games.pop(game, None)   # 清缓存，下次重新读
+        self.log(f"游戏 {game} {axis} = {value:.2f}")
+        return cfg[axis]
+
     def game_cfg_for(self, name):
         """按游戏 exe 名加载 games/<名字>.json（带 mtime 缓存）。"""
         if not name:
@@ -773,6 +828,11 @@ class Bridge:
             gyro[2] *= float(game_cfg.get("roll_sign", 1))
             gyro[1] *= float(game_cfg.get("yaw_gain", 1.0))
             gyro[0] *= float(game_cfg.get("pitch_gain", 1.0))
+
+        # 槽位级增益：GUI 里每个槽位单独调的 X/Y 灵敏度
+        slot_pitch, slot_yaw = self.slot_gain(slot)
+        gyro[0] *= slot_pitch
+        gyro[1] *= slot_yaw
 
         lx = stick8(st["lx"])
         ly = stick8(st["ly"])
@@ -1039,6 +1099,7 @@ class Bridge:
             with p.lock:
                 frames = p.frames
                 age = (now - p.last) if p.last else None
+            pg, yg = self.slot_gain(p.slot)
             info.append({
                 "slot": p.slot,
                 "ids": p.ids,
@@ -1047,14 +1108,27 @@ class Bridge:
                             if p.profile_path else "(通用配置)"),
                 "frames": frames,
                 "age": age,
+                "pitch_gain": pg,
+                "yaw_gain": yg,
             })
         alive = self._thread is not None and self._thread.is_alive()
         games = sorted({v[2] for v in self.clients.values() if v[2]})
+        game_gains = {}
+        for g in games:
+            cfg = self.game_cfg_for(g)
+            try:
+                game_gains[g] = {
+                    "pitch_gain": float(cfg.get("pitch_gain", 1.0)),
+                    "yaw_gain": float(cfg.get("yaw_gain", 1.0)),
+                }
+            except (TypeError, ValueError):
+                game_gains[g] = {"pitch_gain": 1.0, "yaw_gain": 1.0}
         return {
             "running": bool(alive),
             "port": self.port,
             "pads": info,
             "games": games,
+            "game_gains": game_gains,
             "device": f"{len(info)} 个手柄" if info else "",
             "product": " / ".join(p["product"] or "?" for p in info),
             "profile": " / ".join(p["profile"] for p in info),

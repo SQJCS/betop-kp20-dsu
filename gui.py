@@ -113,8 +113,8 @@ class App:
         self.root = tk.Tk()
         self.root.report_callback_exception = self._tk_error
         self.root.title(f"{APP_NAME} — Switch 手柄体感桥")
-        self.root.geometry("620x640")
-        self.root.minsize(560, 600)
+        self.root.geometry("660x780")
+        self.root.minsize(620, 720)
         self.root.configure(bg=BG)
         try:
             self.root.iconbitmap(resource_path(os.path.join("assets", "icon.ico")))
@@ -161,24 +161,73 @@ class App:
                  fg=MUTED, bg=BG).pack(anchor="w")
 
         card = tk.Frame(self.root, bg=CARD)
-        card.pack(fill="both", expand=False, padx=20, pady=8)
+        card.pack(fill="x", padx=20, pady=8)
         self.state_lbl = tk.Label(card, text="● 已停止", font=("Segoe UI", 11, "bold"),
                                   fg=RED, bg=CARD, anchor="w")
         self.state_lbl.grid(row=0, column=0, columnspan=4, sticky="w",
-                            padx=14, pady=(12, 6))
+                            padx=14, pady=(12, 4))
+
+        headers = ["槽位", "手柄", "X 增益", "Y 增益"]
+        for c, h in enumerate(headers):
+            tk.Label(card, text=h, font=("Segoe UI", 8), fg=MUTED, bg=CARD,
+                     anchor="w").grid(row=1, column=c, sticky="w",
+                                      padx=(14 if c == 0 else 8, 6), pady=(0, 2))
+        self.slot_labels = {}
+        self.gain_vars = {}
+        self.gain_entries = {}
+        for slot in range(4):
+            r = 2 + slot
+            tk.Label(card, text="①②③④"[slot], font=("Segoe UI", 10, "bold"),
+                     fg=ACCENT, bg=CARD).grid(row=r, column=0, sticky="w",
+                                              padx=(14, 6), pady=2)
+            lbl = tk.Label(card, text="—", font=("Segoe UI", 9), fg=FG, bg=CARD,
+                           anchor="w", width=26)
+            lbl.grid(row=r, column=1, sticky="w", padx=(0, 8), pady=2)
+            self.slot_labels[slot] = lbl
+            self.gain_vars[slot] = {}
+            self.gain_entries[slot] = {}
+            for c, axis in ((2, "pitch_gain"), (3, "yaw_gain")):
+                var = tk.StringVar(value="1.00")
+                ent = tk.Entry(card, textvariable=var, width=5, justify="center",
+                               bg="#0b0f18", fg=FG, insertbackground=FG,
+                               relief="flat", highlightthickness=1,
+                               highlightbackground="#2a3550", highlightcolor=ACCENT)
+                ent.grid(row=r, column=c, padx=4, pady=2)
+                ent.bind("<Return>", lambda ev, s=slot, a=axis: self._apply_gain(s, a))
+                ent.bind("<FocusOut>", lambda ev, s=slot, a=axis: self._apply_gain(s, a))
+                self.gain_vars[slot][axis] = var
+                self.gain_entries[slot][axis] = ent
+
+        tk.Label(card, text="游戏预设", font=("Segoe UI", 8), fg=MUTED, bg=CARD,
+                 anchor="w").grid(row=6, column=0, sticky="w", padx=(14, 6), pady=(4, 2))
+        self.game_label = tk.Label(card, text="—", font=("Segoe UI", 9), fg=ACCENT,
+                                   bg=CARD, anchor="w", width=26)
+        self.game_label.grid(row=6, column=1, sticky="w", padx=(0, 8), pady=(4, 2))
+        self.game_gain_vars = {}
+        self.game_gain_entries = {}
+        for c, axis in ((2, "pitch_gain"), (3, "yaw_gain")):
+            var = tk.StringVar(value="1.00")
+            ent = tk.Entry(card, textvariable=var, width=5, justify="center",
+                           bg="#0b0f18", fg=ACCENT, insertbackground=FG,
+                           relief="flat", highlightthickness=1,
+                           highlightbackground="#2a3550", highlightcolor=ACCENT)
+            ent.grid(row=6, column=c, padx=4, pady=(4, 2))
+            ent.bind("<Return>", lambda ev, a=axis: self._apply_game_gain(a))
+            ent.bind("<FocusOut>", lambda ev, a=axis: self._apply_game_gain(a))
+            self.game_gain_vars[axis] = var
+            self.game_gain_entries[axis] = ent
+        self._current_games = []
 
         self.vals = {}
-        rows = [("device", "设备"), ("product", "产品"), ("profile", "配置"),
-                ("game", "游戏"), ("clients", "DSU 客户端"), ("frames", "已读帧数"),
-                ("age", "数据年龄")]
-        for i, (key, label) in enumerate(rows):
-            r, c = 1 + i // 2, (i % 2) * 2
+        info = [("game", "游戏"), ("clients", "DSU 客户端"),
+                ("frames", "已读帧数"), ("age", "数据年龄")]
+        for i, (key, label) in enumerate(info):
+            r, c = 7 + i // 2, (i % 2) * 2
             tk.Label(card, text=label, font=("Segoe UI", 9), fg=MUTED,
                      bg=CARD, anchor="w").grid(row=r, column=c, sticky="w",
                                                padx=(14, 6), pady=3)
             v = tk.Label(card, text="—", font=("Segoe UI", 9, "bold"), fg=FG,
-                         bg=CARD, anchor="w", justify="left",
-                         wraplength=260 if key == "product" else 0)
+                         bg=CARD, anchor="w", justify="left", wraplength=260)
             v.grid(row=r, column=c + 1, sticky="w", padx=(0, 14), pady=3)
             self.vals[key] = v
 
@@ -274,6 +323,28 @@ class App:
         self.root.lift()
         self.root.focus_force()
 
+    def _apply_gain(self, slot, axis):
+        var = self.gain_vars[slot][axis]
+        try:
+            value = float(var.get())
+        except ValueError:
+            return
+        got = self.bridge.set_slot_gain(slot, axis, value)
+        if got is not None:
+            var.set(f"{got:.2f}")
+
+    def _apply_game_gain(self, axis):
+        if not self._current_games:
+            return
+        var = self.game_gain_vars[axis]
+        try:
+            value = float(var.get())
+        except ValueError:
+            return
+        got = self.bridge.set_game_gain(self._current_games[0], axis, value)
+        if got is not None:
+            var.set(f"{got:.2f}")
+
     def _append(self, line):
         self.log.configure(state="normal")
         self.log.insert("end", line + "\n")
@@ -308,23 +379,35 @@ class App:
             self.state_lbl.configure(text=f"● 运行中 · 端口 {st['port']}", fg=GREEN)
         else:
             self.state_lbl.configure(text="● 已停止", fg=RED)
-        pads = st.get("pads") or []
-        if pads:
-            marks = "①②③④"
-            names = "  ".join(
-                f"{marks[p['slot']]}{p['product'] or p['ids']}" for p in pads)
-            dev = f"{len(pads)} 个"
-            prof = pads[0]["profile"]
-            if len(pads) > 1:
-                prof += f" +{len(pads) - 1}"
-        else:
-            names, dev, prof = "—", "—", "—"
-        self.vals["device"].configure(text=dev)
-        self.vals["product"].configure(
-            text=names if len(names) <= 46 else names[:45] + "…")
-        self.vals["profile"].configure(
-            text=prof if len(prof) <= 34 else prof[:33] + "…")
+        by_slot = {p["slot"]: p for p in (st.get("pads") or [])}
+        for slot in range(4):
+            p = by_slot.get(slot)
+            name = (p["product"] or p["ids"]) if p else "—"
+            self.slot_labels[slot].configure(
+                text=name if len(name) <= 24 else name[:23] + "…")
+            for axis in ("pitch_gain", "yaw_gain"):
+                entry = self.gain_entries[slot][axis]
+                try:
+                    focused = self.root.focus_get() is entry
+                except Exception:
+                    focused = False
+                if p and not focused:
+                    self.gain_vars[slot][axis].set(f"{p.get(axis, 1.0):.2f}")
         games = st.get("games") or []
+        self._current_games = games
+        self.game_label.configure(text=(games[0] if games else "—"))
+        gg = st.get("game_gains") or {}
+        for axis in ("pitch_gain", "yaw_gain"):
+            ent = self.game_gain_entries[axis]
+            try:
+                focused = self.root.focus_get() is ent
+            except Exception:
+                focused = False
+            if not focused:
+                val = 1.0
+                if games:
+                    val = gg.get(games[0], {}).get(axis, 1.0)
+                self.game_gain_vars[axis].set(f"{val:.2f}")
         gtext = " / ".join(games) if games else "—"
         self.vals["game"].configure(
             text=gtext if len(gtext) <= 46 else gtext[:45] + "…")
