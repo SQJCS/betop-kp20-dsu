@@ -332,21 +332,27 @@ tools/dsu_probe.py      DSU 协议自检客户端
   （需要内核态虚拟 HID 驱动，工程量大）；
 - 死区 / 陀螺零偏自动校准等进一步滤波。
 
-## 蓝牙 NS 模式实测结论
+## 蓝牙 NS 模式：排查中
 
-北通鲲鹏20 的**蓝牙 NS 档**在 Windows 上无法建立可用的 HID 通道（2026-12 实测）：
+初版测试的结论**已作废**：当时 `HidDevice.write()` 在
+`FILE_FLAG_OVERLAPPED` 句柄上把 `lpOverlapped` 传成了 `NULL`，这本身就会让
+`WriteFile` 返回 `ERROR_INVALID_PARAMETER (87)`，因此“写入被设备拒绝”的推断不成立。
 
-- 配对记录、SDP 记录正常，PnP 显示「工作正常」；
-- 但 HID 节点是**桩描述符**：`Input=64 / Output=64`（正常蓝牙 Pro 手柄应为 `362 / 49`）；
-- `IOCTL_HID_GET_REPORT_DESCRIPTOR` 读取失败（`err=1`）；
-- 按 SDL 方式发送 `0x01` 子命令（`0x02` / `0x03 0x30` / `0x40`，49 与 64 两种长度、带 CRC32）**全部返回 `err=87`**；
-- 读取输入报文为 **0 个**，手柄指示灯持续闪烁（未完成绑定）。
+已修复：
 
-复测脚本：`python tools/bt_switch_init.py`（需先在 Windows 里配对蓝牙 NS 档）。
+- 写入使用**独立的 OVERLAPPED + 事件**，处理 `ERROR_IO_PENDING`，
+  并用 `GetOverlappedResult` 取真实结果与字节数；
+- 输出报文按 SDL / dekuNukem 文档修正：`[1]` 包计数器、`[10]` 子命令、`[11..]` 参数，
+  蓝牙 49 字节并在末尾追加 CRC32（可开关）。
 
-结论：**这不是 Windows BT HID 或用户态 API 的限制**（同机同适配器可正常连接莱仕达蓝牙、
-也能识别真 Pro 手柄的 SDP），而是该固件未向 PC 提供可用的 HID 报告描述符/绑定流程。
-日常使用请走 **2.4G 接收器 + NS 模式**。
+复测方式：配对蓝牙 NS 档后运行
+
+```
+python tools/bt_switch_init.py
+```
+
+脚本会打印 caps、逐条发送 `0x02` / `0x03 0x30` / `0x40`，检查 `0x21` 应答并统计 `0x30`。
+**在拿到复测数据前，不判定蓝牙 NS 模式是否可用。**
 
 ## 代码来源声明
 
