@@ -655,34 +655,48 @@ class Bridge:
         except Exception:
             pass
         self.sock.bind((self.bind, self.port))
-        self.sock.settimeout(0.002)
+        self.sock.settimeout(0.001)
         self.log(f"DSU 服务已监听 {self.bind}:{self.port}")
+
+        # Windows 默认计时器精度约 15.6ms，socket 的 1~2ms 超时会被向上取整，
+        # 导致发送节奏被拖到 ~60Hz。提到 1ms 才能稳定跑满目标频率。
+        timer_raised = False
+        try:
+            winmm = ctypes.WinDLL("winmm")
+            winmm.timeBeginPeriod(1)
+            timer_raised = True
+        except Exception:
+            pass
 
         period = 1.0 / self.rate
         next_send = time.perf_counter()
         last_stat = time.perf_counter()
 
-        while self.running:
-            try:
-                data, addr = self.sock.recvfrom(2048)
-            except socket.timeout:
-                data = None
-            except OSError:
-                # 客户端忽然消失等 UDP 噪声，忽略
-                data = None
-            if data and len(data) >= 20:
-                self.handle_request(data, addr)
+        try:
+            while self.running:
+                try:
+                    data, addr = self.sock.recvfrom(2048)
+                except socket.timeout:
+                    data = None
+                except OSError:
+                    # 客户端忽然消失等 UDP 噪声，忽略
+                    data = None
+                if data and len(data) >= 20:
+                    self.handle_request(data, addr)
 
-            now = time.perf_counter()
-            if now >= next_send:
-                next_send = now + period
-                self.push_clients(now)
-                if now - last_stat > 5.0:
-                    last_stat = now
-                    with self.lock:
-                        fr, lr = self.frames, self.last_report
-                    age = (time.perf_counter() - lr) if lr else -1
-                    self.log(f"帧={fr} 客户端={len(self.clients)} "
+                now = time.perf_counter()
+                if now >= next_send:
+                    # 落后太多时不要补发一串，直接对齐当前时间
+                    if now - next_send > 0.1:
+                        next_send = now
+                    next_send += period
+                    self.push_clients(now)
+                    if now - last_stat > 5.0:
+                        last_stat = now
+                        with self.lock:
+                            fr, lr = self.frames, self.last_report
+                        age = (time.perf_counter() - lr) if lr else -1
+                        self.log(f"帧={fr} 客户端={len(self.clients)} "
                              f"数据年龄={age:.2f}s")
                     changed = False
                     if self.base_path:
@@ -703,6 +717,12 @@ class Bridge:
                             pass
                     if changed:
                         self.refresh_cfg()
+        finally:
+            if timer_raised:
+                try:
+                    ctypes.WinDLL("winmm").timeEndPeriod(1)
+                except Exception:
+                    pass
 
     def push_clients(self, now):
         if not self.clients:
