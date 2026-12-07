@@ -175,7 +175,8 @@ class App:
                      bg=CARD, anchor="w").grid(row=r, column=c, sticky="w",
                                                padx=(14, 6), pady=3)
             v = tk.Label(card, text="—", font=("Segoe UI", 9, "bold"), fg=FG,
-                         bg=CARD, anchor="w")
+                         bg=CARD, anchor="w", justify="left",
+                         wraplength=260 if key == "product" else 0)
             v.grid(row=r, column=c + 1, sticky="w", padx=(0, 14), pady=3)
             self.vals[key] = v
 
