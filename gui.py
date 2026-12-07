@@ -715,6 +715,17 @@ class App:
         self._flash("已重置全部")
         self._append(f"[系统] 已重置槽位{self.active_slot} 的全部调节项")
 
+    def _update_buttons(self, running):
+        if running:
+            self.btn_start.configure(state="disabled", bg="#2f3a52",
+                                     disabledforeground="#6f7c95")
+            self.btn_stop.configure(state="normal", bg="#b91c1c", fg="#ffffff",
+                                    disabledforeground="#8a6a6a")
+        else:
+            self.btn_start.configure(state="normal", bg=ACCENT, fg="#0b0f18")
+            self.btn_stop.configure(state="disabled", bg="#5a3333",
+                                    disabledforeground="#9a8080")
+
     def _append(self, line):
         self.log.configure(state="normal")
         self.log.insert("end", line + "\n")
@@ -749,6 +760,7 @@ class App:
             self.state_lbl.configure(text=f"● 运行中 · 端口 {st['port']}", fg=GREEN)
         else:
             self.state_lbl.configure(text="● 已停止", fg=RED)
+        self._update_buttons(bool(st["running"]))
         by_slot = {p["slot"]: p for p in (st.get("pads") or [])}
         self._pads_by_slot = by_slot
         for slot in range(4):
