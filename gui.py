@@ -535,10 +535,8 @@ class App:
         by_slot = {p["slot"]: p for p in (st.get("pads") or [])}
         for slot in range(4):
             b = self.slot_buttons[slot]
-            if slot in by_slot:
-                b.configure(text="①②③④"[slot])
-            else:
-                b.configure(text="①②③④"[slot])
+            mark = "①②③④"[slot]
+            b.configure(text=(mark + "•") if slot in by_slot else mark)
         pad = by_slot.get(self.active_slot)
         if pad:
             name = pad["product"] or pad["ids"]
