@@ -76,8 +76,22 @@ profiles/VID_057E_PID_2009.json    # 北通鲲鹏20 NS 模式（已验证）
 ```
 
 - 没有专用 profile 时，桥会打印「没有该设备的专用配置」，并只用 `betop_config.json`；
-- 换新手柄：跑一次 `校准体感.bat`，把结论写进对应的 `profiles/VID_xxxx_PID_yyyy.json` 即可；
+- 换新手柄：跑一次 `校准体感.bat`，它会**自动算出映射并写出**对应的
+  `profiles/VID_xxxx_PID_yyyy.json`；
 - 也可以用 `--profile xxx.json` 手动指定，方便测试不同映射。
+
+### 给新设备加 profile（自动流程）
+
+1. 手柄切到 **Switch/NS 模式** 并连上电脑；
+2. `python betop_dsu.py --list` —— 确认能看到 `★ Switch 体感可用`；
+3. 双击 **`校准体感.bat`**，按提示做 5 个动作（约 30 秒）；
+4. 脚本自动生成 `profiles/VID_xxxx_PID_yyyy.json`；
+5. 重启体感桥，日志出现 `设备配置: ...` 即表示生效；
+6. 进游戏验证，若某个方向反了，把 profile 里对应的 `sign` 取反即可。
+
+> 标定脚本用的是几何关系：**俯仰 = 绕左右轴、偏航 = 绕竖直轴、横滚 = 第三轴**，
+> 再套用已验证的符号规则 `(+N, -U, +F)`。这套规则已在鲲鹏20 上验算，
+> 与手工调出来的配置完全一致。
 
 `betop_config.json` 当前内容（也是本机已验证的组合）：
 
