@@ -725,7 +725,7 @@ class App:
             self.bridge.set_device_setting(dev, key, default)
         self.refresh_setting_ui()
         self._flash("已重置全部")
-        self._append(f"[系统] 已重置槽位{self.active_slot} 的全部调节项")
+        self._append(f"[系统] 已重置槽位{self.active_slot + 1} 的全部调节项")
 
     def _update_buttons(self, running):
         if running:

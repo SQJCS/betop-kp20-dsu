@@ -711,7 +711,7 @@ class Bridge:
                 self.adopt_device(pad)
             except Exception:
                 pass
-        self.log(f"手柄{slot}: {pad.product or ids}  key={pad.key}" +
+        self.log(f"手柄{slot + 1}: {pad.product or ids}  key={pad.key}" +
                  (f"  配置: {os.path.basename(prof)}" if prof else "  配置: 通用"))
 
     def drop_pad(self, pad):
@@ -729,7 +729,7 @@ class Bridge:
         if (pad.thread is not None and pad.thread.is_alive()
                 and pad.thread is not threading.current_thread()):
             pad.thread.join(timeout=1.5)
-        self.log(f"手柄{pad.slot} 已断开")
+        self.log(f"手柄{pad.slot + 1} 已断开")
 
     def manager(self):
         while self.running:
@@ -747,7 +747,7 @@ class Bridge:
                     continue
                 ref = pad.last or pad.born
                 if now - ref > 5.0:
-                    self.log(f"手柄{pad.slot} 已 5 秒无数据，释放槽位")
+                    self.log(f"手柄{pad.slot + 1} 已 5 秒无数据，释放槽位")
                     self.drop_pad(pad)
             for path, ids in entries:
                 if not self.running:
@@ -794,7 +794,7 @@ class Bridge:
             except OSError as exc:
                 if not pad.active or not self.running:
                     break
-                self.log(f"手柄{pad.slot} 读失败: {exc}")
+                self.log(f"手柄{pad.slot + 1} 读失败: {exc}")
                 try:
                     dev.close()
                 except Exception:
@@ -987,7 +987,7 @@ class Bridge:
             if settings or alias:
                 self.devices[key] = {"settings": settings, "alias": alias}
                 changed = True
-                self.log(f"迁移槽位{pad.slot} 配置 -> {key}")
+                self.log(f"迁移槽位{pad.slot + 1} 配置 -> {key}")
         if changed:
             self._save_devices()
 
@@ -1376,7 +1376,7 @@ class Bridge:
                         with self.pads_lock:
                             pads = list(self.pads)
                         pcs = ", ".join(
-                            f"{p.slot}:{p.product or '?'}" for p in pads) or "无"
+                            f"{p.slot + 1}:{p.product or '?'}" for p in pads) or "无"
                         self.log(f"手柄={len(pads)} [{pcs}] 客户端={len(self.clients)}")
                         self.reload_cfg()
         finally:
