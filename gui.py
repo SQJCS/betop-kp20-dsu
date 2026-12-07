@@ -121,6 +121,35 @@ def set_autostart(enabled):
         return False
 
 
+class IconButton(tk.Canvas):
+    """圆形小图标按钮（带悬停高亮和提示）。"""
+
+    def __init__(self, parent, text, command, tip="", size=24,
+                 font=("Segoe UI", 11)):
+        super().__init__(parent, width=size, height=size, bg=CARD,
+                         highlightthickness=0, bd=0, cursor="hand2")
+        self._size = size
+        self._text = text
+        self._font = font
+        self._command = command
+        self.bind("<Enter>", lambda e: self._draw(True))
+        self.bind("<Leave>", lambda e: self._draw(False))
+        self.bind("<Button-1>", lambda e: self._command())
+        self._draw(False)
+        if tip:
+            Tooltip(self, tip)
+
+    def _draw(self, hover):
+        self.delete("all")
+        s = self._size
+        outline = ACCENT if hover else "#5f7096"
+        fill = "#31415f" if hover else "#232d42"
+        color = "#eaf5ff" if hover else "#aab9d6"
+        self.create_oval(1, 1, s - 1, s - 1, fill=fill, outline=outline, width=1)
+        self.create_text(s / 2, s / 2 + 1, text=self._text, fill=color,
+                         font=self._font)
+
+
 class Tooltip:
     """鼠标悬停显示说明。"""
 
@@ -341,17 +370,18 @@ class App:
                 card, 3 + i, 1, lambda v, k=key: self._apply_setting(k, v),
                 slider_width=230, minv=lo, maxv=hi, step=step,
                 entry_width=5, initial=0.0, decimals=dec)
-            tk.Button(card, text="↺", font=("Segoe UI", 10), bg=CARD, fg=MUTED,
-                      activebackground=SLOT_IDLE, activeforeground=FG,
-                      relief="flat", bd=0, padx=6,
-                      command=lambda k=key: self.reset_setting(k)).grid(
-                          row=3 + i, column=2, sticky="w", padx=(8, 0), pady=2)
+            IconButton(card, "↺", lambda k=key: self.reset_setting(k),
+                       tip="恢复这一项的默认值").grid(
+                           row=3 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
-        tk.Button(card, text="重置所有调节项", font=("Segoe UI", 9),
-                  bg=SLOT_IDLE, fg=FG, activebackground="#37456b",
-                  relief="flat", bd=0, padx=12, pady=3,
-                  command=self.reset_all).grid(row=9, column=0, columnspan=2,
-                                               sticky="w", padx=14, pady=(10, 2))
+        rb = tk.Button(card, text="⟲  重置所有调节项", font=("Segoe UI", 9, "bold"),
+                       bg="#2b3a55", fg="#dbe7ff", activebackground="#3a4b6e",
+                       activeforeground=FG, relief="solid", bd=1,
+                       highlightthickness=1, highlightbackground="#5f7096",
+                       padx=14, pady=3, cursor="hand2",
+                       command=self.reset_all)
+        rb.grid(row=9, column=0, columnspan=2, sticky="w", padx=14, pady=(10, 2))
+        Tooltip(rb, "把当前槽位的 6 项参数全部恢复默认")
 
         prow = 10
         tk.Label(card, text="方案", font=("Segoe UI", 9), fg=MUTED, bg=CARD,
