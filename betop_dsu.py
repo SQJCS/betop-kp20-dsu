@@ -753,6 +753,7 @@ class Bridge:
         gyro = [gyro[i] for i in c["gyro_order"]]
 
         gyro[1] *= float(c.get("yaw_gain", 1.0))
+        gyro[0] *= float(c.get("pitch_gain", 1.0))
 
         lean = float(c.get("lean_gain", 0.0))
         if lean:
@@ -771,6 +772,7 @@ class Bridge:
             gyro[1] *= float(game_cfg.get("yaw_sign", 1))
             gyro[2] *= float(game_cfg.get("roll_sign", 1))
             gyro[1] *= float(game_cfg.get("yaw_gain", 1.0))
+            gyro[0] *= float(game_cfg.get("pitch_gain", 1.0))
 
         lx = stick8(st["lx"])
         ly = stick8(st["ly"])
