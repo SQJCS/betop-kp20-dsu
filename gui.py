@@ -27,6 +27,7 @@ CARD = "#181d2b"
 FG = "#e6ecf7"
 MUTED = "#8d9ab3"
 ACCENT = "#38d0ff"
+PRESET_NEW = "＋ 新建方案…"
 GOLD = "#ffd166"
 TRACK = "#3d4d6b"
 SLOT_IDLE = "#2a3550"
@@ -395,9 +396,12 @@ class App:
         self.preset_box = ttk.Combobox(card, textvariable=self.preset_var,
                                        values=[], width=22, state="readonly")
         self.preset_box.grid(row=prow, column=1, sticky="w", padx=(0, 8), pady=(8, 2))
-        self.preset_box.bind("<<ComboboxSelected>>", lambda e: self.load_selected_preset())
+        self.preset_box.bind("<<ComboboxSelected>>", self._on_preset_selected)
+        self.saved_lbl = tk.Label(card, text="", font=("Segoe UI", 9),
+                                  fg=GREEN, bg=CARD, anchor="w")
+        self.saved_lbl.grid(row=prow, column=3, sticky="w", padx=(8, 0), pady=(8, 2))
         pb = tk.Frame(card, bg=CARD)
-        pb.grid(row=prow, column=2, columnspan=2, sticky="w", pady=(8, 2))
+        pb.grid(row=prow, column=2, sticky="w", pady=(8, 2))
         self._button(pb, "保存", self.save_preset, "#3a4358").pack(side="left")
         self._button(pb, "另存为", self.save_preset_as, "#3a4358").pack(side="left", padx=6)
         self._button(pb, "删除", self.delete_preset, "#3a4358").pack(side="left")
@@ -553,46 +557,65 @@ class App:
     # ---------------- 方案 ----------------
     def reload_presets(self):
         names = self.bridge.list_presets()
-        self.preset_box.configure(values=names)
+        self.preset_box.configure(values=[PRESET_NEW] + names)
         active = self.bridge.active_preset_name()
         if active in names:
             self.preset_var.set(active)
+        elif not names:
+            self.preset_var.set("")
+
+    def _on_preset_selected(self, _event=None):
+        value = self.preset_var.get()
+        if value == PRESET_NEW:
+            self.save_preset_as()
+            return
+        if value and self.bridge.load_preset(value):
+            self.refresh_setting_ui()
+            self._flash(f"已加载「{value}」")
+
+    def _flash(self, text):
+        self.saved_lbl.configure(text=text)
+        if getattr(self, "_flash_job", None):
+            try:
+                self.root.after_cancel(self._flash_job)
+            except Exception:
+                pass
+        self._flash_job = self.root.after(
+            2200, lambda: self.saved_lbl.configure(text=""))
 
     def save_preset(self):
         name = self.preset_var.get().strip()
-        if not name:
+        if not name or name == PRESET_NEW:
             self.save_preset_as()
             return
         if self.bridge.save_preset(name):
             self.reload_presets()
             self.preset_var.set(name)
+            self._flash(f"已保存「{name}」")
             self._append(f"[系统] 方案已保存: {name}")
 
     def save_preset_as(self):
-        name = simpledialog.askstring("保存方案", "给这套参数起个名字：",
+        name = simpledialog.askstring("新建方案", "给这套参数起个名字：",
                                       parent=self.root)
         if not name or not name.strip():
+            self.reload_presets()
             return
         name = name.strip()
         if self.bridge.save_preset(name):
             self.reload_presets()
             self.preset_var.set(name)
+            self._flash(f"已保存「{name}」")
             self._append(f"[系统] 方案已保存: {name}")
-
-    def load_selected_preset(self):
-        name = self.preset_var.get()
-        if name and self.bridge.load_preset(name):
-            self.refresh_setting_ui()
-            self._append(f"[系统] 已加载方案: {name}")
 
     def delete_preset(self):
         name = self.preset_var.get()
-        if not name:
+        if not name or name == PRESET_NEW:
             return
         if messagebox.askyesno("删除方案", f"确定删除「{name}」？", parent=self.root):
             self.bridge.delete_preset(name)
             self.preset_var.set("")
             self.reload_presets()
+            self._flash("已删除")
 
     def _info_badge(self, parent, text):
         c = tk.Canvas(parent, width=16, height=16, bg=CARD,
@@ -608,11 +631,13 @@ class App:
             return
         self.bridge.set_slot_setting(self.active_slot, key, default)
         self.refresh_setting_ui()
+        self._flash("已恢复该项默认")
 
     def reset_all(self):
         for key, default in Bridge.SLOT_DEFAULTS.items():
             self.bridge.set_slot_setting(self.active_slot, key, default)
         self.refresh_setting_ui()
+        self._flash("已重置全部")
         self._append(f"[系统] 已重置槽位{self.active_slot} 的全部调节项")
 
     def _append(self, line):
