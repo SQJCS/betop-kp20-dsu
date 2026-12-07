@@ -118,15 +118,29 @@ profiles/VID_057E_PID_2009__BTP-KP20D_NS_DONGLE.json   # 鲲鹏20（已验证）
 > 再套用已验证的符号规则 `(+N, -U, +F)`。这套规则已在鲲鹏20 上验算，
 > 与手工调出来的配置完全一致。
 
-`betop_config.json` 当前内容（也是本机已验证的组合）：
+### 为什么有的手柄要校准，有的不用？
+
+| | 符合 Switch 规范（如莱仕达） | 克隆实现（如鲲鹏20 的 NS 接收器） |
+|---|---|---|
+| `0x30` 报文 | 362 字节 | 64 字节 |
+| 频率 | ~90 Hz | ~50 Hz |
+| 每帧 3 组 IMU | 3 个不同采样 | 同一采样复制 3 份 |
+| IMU 朝向 | 标准（X 右 / Y 前 / Z 上） | 装反了（X 前 / Y 右 / Z 上） |
+| 结果 | SDL / 桥的默认映射直接可用 | 要绕开 SDL（时间戳）**且**要标定（轴向） |
+
+「校准」只解决**轴向**问题；「采样重复、频率低」是架构问题，靠桥绕开 SDL 解决。
+`betop_config.json` 因此写成**标准轴向**的通用默认值，规范手柄接上即用；
+非标准设备（如鲲鹏20）则由 `profiles/` 里的专属配置覆盖。
+
+`betop_config.json` 当前是标准轴向的通用默认值：
 
 ```json
 {
-  "gyro_sign":  [1, -1, -1],
-  "gyro_order": [1, 2, 0],
-  "accel_sign":  [1, -1, -1],
-  "accel_order": [1, 2, 0],
-  "yaw_gain": 2.0,
+  "gyro_sign":  [1, 1, -1],
+  "gyro_order": [0, 2, 1],
+  "accel_sign":  [-1, 1, -1],
+  "accel_order": [0, 2, 1],
+  "yaw_gain": 1.0,
   "lean_gain": 0.0,
   "invert_stick_y": true,
   "mac": "000000000000"
@@ -137,19 +151,18 @@ profiles/VID_057E_PID_2009__BTP-KP20D_NS_DONGLE.json   # 鲲鹏20（已验证）
 DSU 的 `(pitch, yaw, roll)` / `(accel X, Y, Z)`。等价于：
 
 ```
-陀螺仪 -> (-gy, -gz, gx)      加速度 -> (-ay, -az, ax)
+陀螺仪 -> (gx, -gz, gy)      加速度 -> (-ax, -az, ay)
 ```
 
-标定得到的原始轴与手势对应：
+鲲鹏20 因为 IMU 转了 90°，它的 profile 是另一套：
 
-| 手势 | 原始轴表现 | 平放 |
-|---|---|---|
-| 前端上抬 / 下压 | `gy` 负 / 正 | `az = +1g`（+Z 朝上） |
-| 左右转 / 侧倾 | `gz` / `gx` | |
+```
+陀螺仪 -> (-gy, -gz, gx)     加速度 -> (-ay, -az, ax)   （yaw_gain = 2.0）
+```
 
 调参项：
 
-- `yaw_gain`：水平转向增益。手柄的偏航原始幅度只有侧倾的 1/5，默认放大 2 倍；嫌慢调到 3~4，嫌快调到 1。
+- `yaw_gain`：水平转向增益。规范手柄用 `1.0`；鲲鹏20 的偏航幅度只有侧倾的 1/5，profile 里放大到 `2.0`。
 - `lean_gain`：**旧版 SavageWind 专用补丁**。0.7.0-beta.1 没有「倾斜转向」菜单，这里用重力方向
   把侧倾换算成绕世界竖直轴的转向；游戏自带该功能（Nightly / 后续版本）时保持 `0`。
   其他 DSU 客户端不需要它，保持 `0` 即可。
@@ -177,7 +190,7 @@ python tools/imu_capture.py 5  # 只读抓 5 秒原始 IMU 到 captures/*.csv
 |---|---|
 | 游戏 Motion source 显示 none | 桥没起来 / 端口被占：看桥窗口是否打印 `DSU 服务已监听` |
 | 日志出现 `[dsu] disconnected: motion timeout` | 桥被关闭或崩溃，重启 `启动体感桥.bat` |
-| 有体感但方向反了 | 改 `betop_config.json` 的 `gyro_sign` |
+| 有体感但方向反了 | 改该设备 profile 里对应的 `sign`（找不到就用 `--profile` 指定） |
 | 有体感但太灵敏/太迟钝 | 游戏内 Options > Controls 的 Motion sensitivity |
 | 想确认手柄原始数据 | `python tools/imu_capture.py 5`，转动时 gyro 峰值应明显 > 0 |
 

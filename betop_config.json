@@ -1,10 +1,10 @@
 {
-  "gyro_sign": [1, -1, -1],
-  "gyro_order": [1, 2, 0],
-  "accel_sign": [1, -1, -1],
-  "accel_order": [1, 2, 0],
+  "gyro_sign": [1, 1, -1],
+  "gyro_order": [0, 2, 1],
+  "accel_sign": [-1, 1, -1],
+  "accel_order": [0, 2, 1],
+  "yaw_gain": 1.0,
   "lean_gain": 0.0,
-  "yaw_gain": 2.0,
   "invert_stick_y": true,
   "mac": "000000000000"
 }

@@ -740,18 +740,17 @@ class Bridge:
 
 
 DEFAULT_CFG = {
-    # 实测可用组合(本机 0.7.0-beta.1 + 鲲鹏20 NS 接收器):
-    # 平放 +1g 在 +Z；俯仰动作在 gy；侧倾在 gx；偏航在 gz。
+    # 默认按 Switch 规范轴向：X 右、Y 前、Z 上（多数正规 Switch 手柄如此）。
     # 游戏侧把包里的 (pitch,yaw,roll) 变成 (w0, w2, -w1)，
-    # 所以发 (-gy, -gz, gx) 后游戏拿到 (pitch=-gy, roll=gx, yaw=+gz)。
-    "gyro_sign": [1, -1, -1],
-    "gyro_order": [1, 2, 0],
+    # 所以发 (gx, -gz, gy) 后游戏拿到 (right, forward, up)。
+    "gyro_sign": [1, 1, -1],
+    "gyro_order": [0, 2, 1],
     # 加速度发“重力方向”，平放 = (0,-1,0)
-    "accel_sign": [1, -1, -1],
-    "accel_order": [1, 2, 0],
-    # 水平转向增益：偏航原始幅度只有侧倾的 1/5，放大到可用
-    "yaw_gain": 2.0,
-    # 新版(含 Nightly)游戏自带「倾斜转向」时留 0；老版本想用桥模拟侧倾转向前再调
+    "accel_sign": [-1, 1, -1],
+    "accel_order": [0, 2, 1],
+    # 水平转向增益（规范的 Switch 手柄偏航幅度正常，保持 1.0）
+    "yaw_gain": 1.0,
+    # 新版游戏自带「倾斜转向」；只有旧版 SavageWind 需要桥来模拟
     "lean_gain": 0.0,
     "invert_stick_y": True,
     "mac": "000000000000",
