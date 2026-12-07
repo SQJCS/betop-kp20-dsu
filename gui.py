@@ -27,6 +27,9 @@ CARD = "#181d2b"
 FG = "#e6ecf7"
 MUTED = "#8d9ab3"
 ACCENT = "#38d0ff"
+GOLD = "#ffd166"
+TRACK = "#3d4d6b"
+SLOT_IDLE = "#2a3550"
 GREEN = "#4ade80"
 RED = "#f87171"
 
@@ -118,6 +121,41 @@ def set_autostart(enabled):
         return False
 
 
+class Tooltip:
+    """鼠标悬停显示说明。"""
+
+    def __init__(self, widget, text):
+        self.widget = widget
+        self.text = text
+        self.tip = None
+        widget.bind("<Enter>", self.show, add="+")
+        widget.bind("<Leave>", self.hide, add="+")
+
+    def show(self, _event=None):
+        if self.tip is not None:
+            return
+        x = self.widget.winfo_rootx() + 8
+        y = self.widget.winfo_rooty() + self.widget.winfo_height() + 4
+        self.tip = tk.Toplevel(self.widget)
+        self.tip.wm_overrideredirect(True)
+        self.tip.wm_geometry(f"+{x}+{y}")
+        try:
+            self.tip.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        tk.Label(self.tip, text=self.text, justify="left", bg="#1b2438",
+                 fg=FG, bd=1, relief="solid", padx=8, pady=5,
+                 font=("Segoe UI", 9), wraplength=300).pack()
+
+    def hide(self, _event=None):
+        if self.tip is not None:
+            try:
+                self.tip.destroy()
+            except tk.TclError:
+                pass
+            self.tip = None
+
+
 class GainSlider(tk.Canvas):
     """Canvas 自绘的横向滑块：深色轨道 + 高亮滑块，拖拽实时同步输入框。"""
 
@@ -162,10 +200,10 @@ class GainSlider(tk.Canvas):
         y = self._ch / 2
         x0, x1 = self._pad, self._cw - self._pad
         kx = self._x_of(self._value)
-        self.create_line(x0, y, x1, y, fill="#1b2438", width=7, capstyle="round")
+        self.create_line(x0, y, x1, y, fill=TRACK, width=7, capstyle="round")
         self.create_line(x0, y, max(x0, kx), y, fill=ACCENT, width=7, capstyle="round")
-        self.create_oval(kx - 6, y - 6, kx + 6, y + 6, fill="#e8f0ff",
-                         outline=ACCENT, width=2)
+        self.create_oval(kx - 6, y - 6, kx + 6, y + 6, fill=GOLD,
+                         outline="#b8860b", width=2)
 
     def set(self, value):
         value = self._clamp(value)
@@ -264,34 +302,45 @@ class App:
         self.slot_buttons = []
         for slot in range(4):
             b = tk.Button(tabs, text="①②③④"[slot], font=("Segoe UI", 10, "bold"),
-                          bg="#1b2438", fg=FG, activebackground=ACCENT,
+                          bg=SLOT_IDLE, fg=FG, activebackground=ACCENT,
                           relief="flat", bd=0, padx=10, pady=2,
                           command=lambda s=slot: self.select_slot(s))
             b.pack(side="left", padx=(0, 4))
             self.slot_buttons.append(b)
-        self.slot_device = tk.Label(tabs, text="（空槽位）", font=("Segoe UI", 9),
-                                    fg=MUTED, bg=CARD, anchor="w")
-        self.slot_device.pack(side="left", padx=10)
+        self.slot_device = tk.Label(card, text="（空槽位）",
+                                    font=("Segoe UI", 13, "bold"),
+                                    fg=GOLD, bg=CARD, anchor="w")
+        self.slot_device.grid(row=2, column=0, columnspan=4, sticky="w",
+                              padx=14, pady=(2, 4))
 
         self.setting_ui = {}
+        tips = {
+            "pitch_zero_deg": "把当前握持角度当作水平。游戏若用重力判断上下，"
+                                "设置后手腕原地翻转也能像水平抬起一样容易触发向上。"
+                                "范围 -90~90 度。",
+            "smooth": "陀螺仪低通滤波：数值越大越稳，但延迟越大。"
+                       "北通这类噪声偏大的手柄可以试 0.4~0.6。",
+        }
         specs = [
-            ("pitch_gain", "上下 X", 0.2, 3.0, 0.05, 2),
-            ("yaw_gain", "左右 Y", 0.2, 3.0, 0.05, 2),
-            ("pitch_up_gain", "上↑", 0.2, 3.0, 0.05, 2),
-            ("pitch_down_gain", "下↓", 0.2, 3.0, 0.05, 2),
-            ("pitch_zero_deg", "姿势零点 °", -90.0, 90.0, 1.0, 0),
-            ("smooth", "平滑", 0.0, 0.95, 0.05, 2),
+            ("pitch_gain", "上下 X 灵敏度", 0.2, 3.0, 0.05, 2),
+            ("yaw_gain", "左右 Y 灵敏度", 0.2, 3.0, 0.05, 2),
+            ("pitch_up_gain", "上↑ 灵敏度", 0.2, 3.0, 0.05, 2),
+            ("pitch_down_gain", "下↓ 灵敏度", 0.2, 3.0, 0.05, 2),
+            ("pitch_zero_deg", "姿势零点 ?", -90.0, 90.0, 1.0, 0),
+            ("smooth", "平滑 ?", 0.0, 0.95, 0.05, 2),
         ]
         for i, (key, label, lo, hi, step, dec) in enumerate(specs):
-            tk.Label(card, text=label, font=("Segoe UI", 9), fg=MUTED, bg=CARD,
-                     anchor="w", width=11).grid(row=2 + i, column=0, sticky="w",
-                                                padx=(14, 6), pady=2)
+            lbl = tk.Label(card, text=label, font=("Segoe UI", 9), fg=MUTED,
+                           bg=CARD, anchor="w", width=14)
+            lbl.grid(row=3 + i, column=0, sticky="w", padx=(14, 6), pady=2)
+            if key in tips:
+                Tooltip(lbl, tips[key])
             self.setting_ui[key] = self._gain_cell(
-                card, 2 + i, 1, lambda v, k=key: self._apply_setting(k, v),
+                card, 3 + i, 1, lambda v, k=key: self._apply_setting(k, v),
                 slider_width=230, minv=lo, maxv=hi, step=step,
                 entry_width=5, initial=0.0, decimals=dec)
 
-        prow = 8
+        prow = 9
         tk.Label(card, text="方案", font=("Segoe UI", 9), fg=MUTED, bg=CARD,
                  anchor="w").grid(row=prow, column=0, sticky="w", padx=(14, 6),
                                   pady=(8, 2))
@@ -440,7 +489,7 @@ class App:
     def select_slot(self, slot):
         self.active_slot = slot
         for i, b in enumerate(self.slot_buttons):
-            b.configure(bg=ACCENT if i == slot else "#1b2438",
+            b.configure(bg=ACCENT if i == slot else SLOT_IDLE,
                         fg="#08101c" if i == slot else FG)
         self.refresh_setting_ui()
 
