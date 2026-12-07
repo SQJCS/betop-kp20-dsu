@@ -332,27 +332,35 @@ tools/dsu_probe.py      DSU 协议自检客户端
   （需要内核态虚拟 HID 驱动，工程量大）；
 - 死区 / 陀螺零偏自动校准等进一步滤波。
 
-## 蓝牙 NS 模式：排查中
+## 蓝牙 NS 模式：实测不可用（已排除代码因素）
 
-初版测试的结论**已作废**：当时 `HidDevice.write()` 在
-`FILE_FLAG_OVERLAPPED` 句柄上把 `lpOverlapped` 传成了 `NULL`，这本身就会让
-`WriteFile` 返回 `ERROR_INVALID_PARAMETER (87)`，因此“写入被设备拒绝”的推断不成立。
+先后两次实测，第二次修掉了写入代码的 bug，结论如下。
 
-已修复：
+**已修复的自身 bug**：`HidDevice.write()` 在 `FILE_FLAG_OVERLAPPED` 句柄上把
+`lpOverlapped` 传成了 `NULL`，导致所有写入恒返回 `ERROR_INVALID_PARAMETER (87)`。
+改为独立 `OVERLAPPED` + 事件 + `GetOverlappedResult` 后，写入变为
+`ok=True, err=0, n=64`。因此此前“设备拒绝写入”的判断作废。
 
-- 写入使用**独立的 OVERLAPPED + 事件**，处理 `ERROR_IO_PENDING`，
-  并用 `GetOverlappedResult` 取真实结果与字节数；
-- 输出报文按 SDL / dekuNukem 文档修正：`[1]` 包计数器、`[10]` 子命令、`[11..]` 参数，
-  蓝牙 49 字节并在末尾追加 CRC32（可开关）。
+**修复后的实测（蓝牙 NS 档，已配对）**：
 
-复测方式：配对蓝牙 NS 档后运行
+| 检查 | 结果 |
+|---|---|
+| HID 集合数量 | 1 个 |
+| UsagePage / Usage | `0x0001 / 0x0004`（**Joystick，通用摇杆**） |
+| Input / Output / Feature 长度 | `64 / 64 / 0` |
+| Input ValueCaps / ButtonCaps | 7 / 3 |
+| 发送 `0x02` / `0x03 0x30` / `0x40`（49/64、CRC 开/关） | 写入成功，**无 `0x21` 应答** |
+| 按住按键 + 推摇杆 12 秒 | **0 个输入报文** |
+| 手柄指示灯 | 持续闪烁（未完成绑定） |
 
-```
-python tools/bt_switch_init.py
-```
+真 Switch Pro 蓝牙应是 `Usage=0x05`、报告 ID `0x30/0x21/0x3F`、长度 `362/49`。
 
-脚本会打印 caps、逐条发送 `0x02` / `0x03 0x30` / `0x40`，检查 `0x21` 应答并统计 `0x30`。
-**在拿到复测数据前，不判定蓝牙 NS 模式是否可用。**
+**结论**：该固件的蓝牙 NS 档在 PC 上只枚举出一个通用 HID 摇杆集合，既没有
+Switch 厂商报文，也没有可用的输入流；这不是 Windows BT HID / 用户态 API 的限制
+（同机同适配器的莱仕达蓝牙正常），也不是本项目的代码问题（写入已修好并验证）。
+日常使用请走 **2.4G 接收器 + NS 模式**。
+
+复测脚本保留：`python tools/bt_switch_init.py`（需先配对蓝牙 NS 档）。
 
 ## 代码来源声明
 
