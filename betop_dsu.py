@@ -389,6 +389,11 @@ class HidDevice:
         self.ev = k32.CreateEventW(None, True, False, None)
         self.ov = OVERLAPPED()
         self.ov.hEvent = self.ev
+        # 写操作单独一个 OVERLAPPED：FILE_FLAG_OVERLAPPED 句柄不能把 NULL 传给 WriteFile
+        self.wev = k32.CreateEventW(None, True, False, None)
+        self.wov = OVERLAPPED()
+        self.wov.hEvent = self.wev
+        self.last_write_len = 0
         # 按设备描述符取输入/输出报文长度：USB 常 64，蓝牙 49 或 362。
         # 写长度不匹配会直接 err=87（参数错误），所以必须对齐。
         self.in_len = 0
@@ -429,8 +434,7 @@ class HidDevice:
             return None
         return bytes(self.buf[:nn.value])
 
-    def write(self, data):
-        n = wt.DWORD(0)
+    def write(self, data, timeout_ms=500):
         out = bytes(data)
         if self.out_len:
             if len(out) > self.out_len:
@@ -438,12 +442,36 @@ class HidDevice:
             elif len(out) < self.out_len:
                 out = out + b"\x00" * (self.out_len - len(out))
         buf = (ctypes.c_ubyte * len(out))(*out)
-        ok = k32.WriteFile(self.h, buf, len(out), ctypes.byref(n), None)
-        return ok, ctypes.get_last_error()
+        n = wt.DWORD(0)
+        k32.ResetEvent(self.wev)
+        self.wov.Offset = 0
+        self.wov.OffsetHigh = 0
+        ok = k32.WriteFile(self.h, buf, len(out), ctypes.byref(n),
+                           ctypes.byref(self.wov))
+        if ok:
+            self.last_write_len = n.value
+            return True, 0
+        err = ctypes.get_last_error()
+        if err != ERROR_IO_PENDING:
+            return False, err
+        if k32.WaitForSingleObject(self.wev, timeout_ms) != 0:
+            k32.CancelIoEx(self.h, ctypes.byref(self.wov))
+            k32.WaitForSingleObject(self.wev, timeout_ms)
+            return False, 1460
+        nn = wt.DWORD(0)
+        if not k32.GetOverlappedResult(self.h, ctypes.byref(self.wov),
+                                       ctypes.byref(nn), False):
+            return False, ctypes.get_last_error()
+        self.last_write_len = nn.value
+        return True, 0
 
     def close(self):
         try:
             k32.CloseHandle(self.h)
+        except Exception:
+            pass
+        try:
+            k32.CloseHandle(self.wev)
         except Exception:
             pass
 
