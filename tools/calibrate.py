@@ -1,3 +1,5 @@
+# Copyright (C) 2026 SQJCS
+# SPDX-License-Identifier: GPL-3.0-only
 """北通鲲鹏20 体感轴标定。
 
 按屏幕提示做 5 个动作，程序记录原始 IMU，算出每个动作对应哪根原始轴、哪个方向。

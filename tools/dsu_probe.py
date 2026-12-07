@@ -1,3 +1,5 @@
+# Copyright (C) 2026 SQJCS
+# SPDX-License-Identifier: GPL-3.0-only
 """DSU 服务端自检客户端：验证版本/端口/体感数据包格式与 CRC。"""
 import socket
 import struct

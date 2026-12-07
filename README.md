@@ -122,3 +122,17 @@ tools/dsu_probe.py      DSU 协议自检客户端
 - 其他模拟器（Cemu/Ryujinx 等）同样支持 DSU，桥可以共用；
 - 如需在游戏关闭时也能用，加 `--init` 让桥自己完成 Switch 手柄初始化握手；
 - 可加低通滤波 / 死区 / 陀螺仪零偏校准（目前是原始数据直通 + 游戏内灵敏度）。
+
+## 许可证
+
+本项目以 **GNU General Public License v3.0（GPL-3.0）** 发布，完整条款见 [LICENSE](LICENSE)。
+
+Copyright (C) 2026 SQJCS
+
+这意味着你可以自由地使用、修改、分发本项目（包括商业用途），但**分发修改后的版本时，必须同样以 GPL-3.0 开源并提供完整源代码**。
+
+> 如果你希望同时允许「GPL 的后续版本」（GPL-3.0-or-later），把各源码文件头部的
+> `SPDX-License-Identifier: GPL-3.0-only` 改成 `GPL-3.0-or-later` 即可。
+
+本项目未包含任何游戏本体文件、密钥或第三方受版权保护的资源；SavageWind Recomp 与本项目无隶属关系。
+

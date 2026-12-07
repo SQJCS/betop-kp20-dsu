@@ -1,3 +1,5 @@
+# Copyright (C) 2026 SQJCS
+# SPDX-License-Identifier: GPL-3.0-only
 """只读抓取北通鲲鹏20(NS模式) 的 HID 0x30 报文，解析 IMU，输出 CSV + 统计。
 
 不向设备写入任何数据，不会改变手柄状态。

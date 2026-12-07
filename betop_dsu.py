@@ -1,3 +1,5 @@
+# Copyright (C) 2026 SQJCS
+# SPDX-License-Identifier: GPL-3.0-only
 """北通鲲鹏20 (NS 模式) -> DSU(Cemuhook) 体感适配桥。
 
 原理
