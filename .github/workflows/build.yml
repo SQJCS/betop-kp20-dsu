@@ -25,24 +25,31 @@ jobs:
           python -m pip install --upgrade pip
           pip install pyinstaller pystray pillow
 
-      - name: Build exe
+      - name: Build (onedir)
         run: pyinstaller --noconfirm SwitchBridge.spec
 
-      - name: Smoke test (imports + icon)
+      - name: Smoke test
         run: |
           python -c "import betop_dsu, gui; print('imports ok')"
-          If (!(Test-Path dist/SwitchBridge.exe)) { throw "exe not built" }
-          Write-Host ("exe size: " + [math]::Round((Get-Item dist/SwitchBridge.exe).Length/1MB,2) + " MB")
+          $exe = "dist/SwitchBridge/SwitchBridge.exe"
+          if (!(Test-Path $exe)) { throw "exe not built" }
+          $v = (Get-Item $exe).VersionInfo
+          Write-Host ("version: " + $v.FileVersion + " / " + $v.FileDescription)
+          $size = (Get-ChildItem dist/SwitchBridge -Recurse -File | Measure-Object Length -Sum).Sum
+          Write-Host ("folder size: " + [math]::Round($size/1MB,2) + " MB")
+
+      - name: Package zip
+        run: Compress-Archive -Path dist/SwitchBridge -DestinationPath dist/SwitchBridge-win64.zip -Force
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SwitchBridge-windows
-          path: dist/SwitchBridge.exe
+          name: SwitchBridge-win64
+          path: dist/SwitchBridge-win64.zip
           if-no-files-found: error
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/SwitchBridge.exe
+          files: dist/SwitchBridge-win64.zip
           generate_release_notes: true

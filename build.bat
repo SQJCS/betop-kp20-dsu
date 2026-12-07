@@ -12,9 +12,9 @@ echo [2/3] 安装依赖...
 ".venv\Scripts\python.exe" -m pip install --quiet --upgrade pip
 ".venv\Scripts\python.exe" -m pip install --quiet pyinstaller pystray pillow
 
-echo [3/3] 打包...
+echo [3/3] 打包 (onedir)...
 ".venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean SwitchBridge.spec
 
 echo.
-echo 完成: dist\SwitchBridge.exe
+echo 完成: dist\SwitchBridge\SwitchBridge.exe
 pause

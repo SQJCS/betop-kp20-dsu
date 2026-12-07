@@ -83,20 +83,27 @@ SavageWind 的体感源优先级是 *DSU server takes it first*，会绕过 SDL 
 
 ## 图形界面 / EXE
 
-`SwitchBridge.exe` 是带托盘的单文件版本（PyInstaller 打包，约 18 MB）：
+`SwitchBridge.exe` 是带托盘的应用（PyInstaller **onedir** 打包，exe 约 2.6 MB，整目录约 18 MB）：
 
 ![SwitchBridge 界面](docs/screenshot.png)
 
 - **主窗口**：设备 / 产品 / 配置 / DSU 客户端数 / 已读帧数 / 数据年龄 / 实时日志
-- **托盘菜单**：显示窗口、启动、停止、退出；关闭窗口 = 最小化到托盘
-- **`--autostart`**：启动后直接开桥并隐藏到托盘（适合开机自启）
+- **托盘菜单**：显示窗口、启动、停止、**开机自启（勾选项）**、退出；关闭窗口 = 最小化到托盘
+- **开机自启**：窗口里的勾选框和托盘菜单里的勾选项是同一个开关，写入
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，开机时以 `--autostart` 静默启动
+- **`--autostart`**：启动后直接开桥并隐藏到托盘
 - 首次运行会在 exe 旁边生成 `betop_config.json` 和 `profiles/`
 - 只监听 `127.0.0.1:26760`，DSU 数据不出本机
 
 ```
-SwitchBridge.exe              # 窗口 + 托盘
-SwitchBridge.exe --autostart  # 后台托盘并自动开桥
+dist\SwitchBridge\SwitchBridge.exe              # 窗口 + 托盘
+dist\SwitchBridge\SwitchBridge.exe --autostart  # 后台托盘并自动开桥
 ```
+
+> 为什么用 **onedir** 而不是单文件：PyInstaller 单文件的自解压引导器是被杀毒软件
+> 误报的重灾区。onedir 版此外还嵌入了版本信息（`version_info.txt`）和清单
+> （`app.manifest`），误报率明显更低。若仍被拦截，请把整个 `SwitchBridge` 目录加入
+> 杀软信任区——程序不联网、不写系统目录，只监听本机回环端口。
 
 > 首次运行时 Windows 可能弹一次防火墙提示。因为只绑定回环地址，选「允许」或「取消」都不影响本机游戏使用。
 
@@ -105,11 +112,11 @@ SwitchBridge.exe --autostart  # 后台托盘并自动开桥
 本地一键：
 
 ```
-build.bat        # 建 .venv、装依赖、PyInstaller 打包 → dist\SwitchBridge.exe
+build.bat        # 建 .venv、装依赖、PyInstaller 打包 → dist\SwitchBridge\SwitchBridge.exe
 ```
 
-GitHub Actions（`.github/workflows/build.yml`）：push / PR / 手动触发都会构建 exe 并上传 artifact；
-打 `v*` 标签时会自动创建 Release 并附上 `SwitchBridge.exe`。
+GitHub Actions（`.github/workflows/build.yml`）：push / PR / 手动触发都会构建并打包成
+`SwitchBridge-win64.zip` 上传 artifact；打 `v*` 标签时自动创建 Release 并附上该 zip。
 
 ## 配置与设备 profile
 
@@ -223,6 +230,9 @@ python tools/imu_capture.py 5  # 只读抓 5 秒原始 IMU 到 captures/*.csv
 | 有体感但方向反了 | 改该设备 profile 里对应的 `sign`（找不到就用 `--profile` 指定） |
 | 有体感但太灵敏/太迟钝 | 游戏内 Options > Controls 的 Motion sensitivity |
 | 想确认手柄原始数据 | `python tools/imu_capture.py 5`，转动时 gyro 峰值应明显 > 0 |
+| 杀毒软件拦截/删除 exe | PyInstaller 产物的常见误报。把 `SwitchBridge` 整个目录加入信任区；或直接从源码运行 `python gui.py` |
+| 托盘图标不见了 | 任务栏右下角「^」里找；程序未退出（可在任务管理器确认 `SwitchBridge.exe`） |
+| 开机自启没生效 | 检查 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下是否有 `SwitchBridge` 项；或重新勾选一次 |
 
 ## 文件
 

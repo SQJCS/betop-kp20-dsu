@@ -11,6 +11,7 @@ import shutil
 import sys
 import threading
 import tkinter as tk
+import winreg
 from tkinter import scrolledtext
 
 from PIL import Image, ImageTk
@@ -39,6 +40,42 @@ def resource_path(rel):
     return os.path.join(base, rel)
 
 
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_NAME = "SwitchBridge"
+
+
+def autostart_command():
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}" --autostart'
+    script = os.path.abspath(__file__)
+    return f'"{sys.executable}" "{script}" --autostart'
+
+
+def autostart_enabled():
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+            value, _ = winreg.QueryValueEx(key, RUN_NAME)
+            return bool(value)
+    except OSError:
+        return False
+
+
+def set_autostart(enabled):
+    try:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+            if enabled:
+                winreg.SetValueEx(key, RUN_NAME, 0, winreg.REG_SZ,
+                                  autostart_command())
+            else:
+                try:
+                    winreg.DeleteValue(key, RUN_NAME)
+                except FileNotFoundError:
+                    pass
+        return True
+    except OSError:
+        return False
+
+
 class App:
     def __init__(self, autostart=False):
         self.autostart = autostart
@@ -59,6 +96,7 @@ class App:
                              port=DSU_PORT)
         self.bridge.log_sink = self.logq.put
         self.tray = None
+        self._auto_state = autostart_enabled()
 
         self._build_ui()
         self.root.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
@@ -115,6 +153,16 @@ class App:
         self._button(btns, "打开配置目录", self.open_dir, "#3a4358").pack(side="left")
         self._button(btns, "隐藏到托盘", self.hide_to_tray, "#3a4358").pack(side="right")
 
+        opts = tk.Frame(self.root, bg=BG)
+        opts.pack(fill="x", padx=20, pady=(0, 4))
+        self.auto_var = tk.BooleanVar(value=self._auto_state)
+        tk.Checkbutton(
+            opts, text="开机自动启动（托盘运行，不显示窗口）",
+            variable=self.auto_var, command=self.toggle_autostart,
+            bg=BG, fg=MUTED, activebackground=BG, activeforeground=FG,
+            selectcolor=CARD, bd=0, highlightthickness=0,
+            font=("Segoe UI", 9), cursor="hand2").pack(side="left")
+
         self.log = scrolledtext.ScrolledText(
             self.root, bg="#0b0f18", fg="#b9c6dc", insertbackground=FG,
             font=("Consolas", 9), relief="flat", wrap="word", height=12)
@@ -148,6 +196,24 @@ class App:
             os.startfile(app_dir())
         except Exception as exc:
             self._append(f"[系统] 打开目录失败: {exc}")
+
+    def toggle_autostart(self):
+        self.apply_autostart(self.auto_var.get())
+
+    def apply_autostart(self, want):
+        want = bool(want)
+        if set_autostart(want):
+            self._auto_state = want
+            self.auto_var.set(want)
+            if self.tray is not None:
+                try:
+                    self.tray.update_menu()
+                except Exception:
+                    pass
+            self._append("[系统] 开机自启已" + ("开启" if want else "关闭"))
+        else:
+            self.auto_var.set(self._auto_state)
+            self._append("[系统] 写入开机启动项失败（权限不足？）")
 
     def hide_to_tray(self):
         self.root.withdraw()
@@ -204,6 +270,12 @@ class App:
             pystray.MenuItem("显示窗口", act(self.show), default=True),
             pystray.MenuItem("启动", act(self.start)),
             pystray.MenuItem("停止", act(self.stop)),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem(
+                "开机自启",
+                act(lambda: self.apply_autostart(not self._auto_state)),
+                checked=lambda item: self._auto_state),
+            pystray.Menu.SEPARATOR,
             pystray.MenuItem("退出", act(self.quit)),
         )
         self.tray = pystray.Icon(APP_NAME, image, f"{APP_NAME} · Switch 手柄体感桥",
