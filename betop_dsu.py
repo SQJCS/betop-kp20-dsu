@@ -731,8 +731,8 @@ class Bridge:
         buf[o + 11] = 0
         return finalize(buf)
 
-    def build_pad(self, slot, game_cfg=None):
-        pad = self.pad_by_slot(slot)
+    def build_pad(self, slot, game_cfg=None, pad=None):
+        pad = pad or self.pad_by_slot(slot)
         if pad is None:
             return None
         with pad.lock:
@@ -928,7 +928,15 @@ class Bridge:
         for addr, (slot, _t, game) in self.clients.items():
             groups.setdefault((slot, game), []).append(addr)
         for (slot, game), addrs in groups.items():
-            pkt = self.build_pad(slot, self.game_cfg_for(game))
+            gcfg = self.game_cfg_for(game)
+            pkt = self.build_pad(slot, gcfg)
+            if pkt is None:
+                # 该槽位没有手柄（例如先连的那只断开了，其余手柄留在更高槽位）：
+                # 用第一只可用手柄顶上，包内仍写客户端请求的 slot，游戏端无感。
+                with self.pads_lock:
+                    pads = sorted(self.pads, key=lambda p: p.slot)
+                if pads:
+                    pkt = self.build_pad(slot, gcfg, pad=pads[0])
             if pkt is None:
                 continue
             for addr in addrs:
