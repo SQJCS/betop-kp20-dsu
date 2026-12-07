@@ -473,6 +473,7 @@ class Pad:
         self.profile_mtime = 0.0
         self.thread = None
         self.active = True
+        self.smooth = None
         self.lock = threading.Lock()
 
 
@@ -851,6 +852,23 @@ class Bridge:
             else:
                 gyro[0] *= down_gain
 
+        # 可选低通平滑：按游戏/设备配置的 smooth(0~0.95) 对陀螺仪做 EMA
+        smooth = 0.0
+        for src in (c, game_cfg or {}):
+            try:
+                smooth = max(smooth, float(src.get("smooth", 0.0)))
+            except (TypeError, ValueError):
+                pass
+        if smooth > 0.0:
+            alpha = max(0.05, min(0.95, smooth))
+            with pad.lock:
+                if pad.smooth is None:
+                    pad.smooth = gyro[:]
+                else:
+                    pad.smooth = [alpha * gyro[i] + (1 - alpha) * pad.smooth[i]
+                                  for i in range(3)]
+                gyro = pad.smooth[:]
+
         # 槽位级增益：GUI 里每个槽位单独调的 X/Y 灵敏度
         slot_pitch, slot_yaw = self.slot_gain(slot)
         gyro[0] *= slot_pitch
@@ -1145,11 +1163,12 @@ class Bridge:
                     "pitch_up_gain": float(cfg.get("pitch_up_gain", 1.0)),
                     "pitch_down_gain": float(cfg.get("pitch_down_gain", 1.0)),
                     "pitch_zero_deg": float(cfg.get("pitch_zero_deg", 0.0)),
+                    "smooth": float(cfg.get("smooth", 0.0)),
                 }
             except (TypeError, ValueError):
                 game_gains[g] = {"pitch_gain": 1.0, "yaw_gain": 1.0,
                                  "pitch_up_gain": 1.0, "pitch_down_gain": 1.0,
-                                 "pitch_zero_deg": 0.0}
+                                 "pitch_zero_deg": 0.0, "smooth": 0.0}
         return {
             "running": bool(alive),
             "port": self.port,

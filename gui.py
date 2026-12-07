@@ -37,8 +37,19 @@ def app_dir():
     return os.path.dirname(os.path.abspath(__file__))
 
 
+def data_dir():
+    """用户配置目录：%LOCALAPPDATA%\\SwitchBridge（升级/换 exe 不会丢）。"""
+    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    path = os.path.join(base, "SwitchBridge")
+    try:
+        os.makedirs(path, exist_ok=True)
+    except OSError:
+        return app_dir()
+    return path
+
+
 def log_path():
-    return os.path.join(app_dir(), "switchbridge.log")
+    return os.path.join(data_dir(), "switchbridge.log")
 
 
 def setup_logging():
@@ -202,7 +213,7 @@ class App:
         self.logq = queue.Queue()
         self.actions = queue.Queue()   # 托盘 → 主线程的动作队列（tkinter 不能跨线程调用）
         self._closing = False
-        self.cfg_path = os.path.join(app_dir(), "betop_config.json")
+        self.cfg_path = os.path.join(data_dir(), "betop_config.json")
         self.bridge = Bridge(load_cfg(self.cfg_path), cfg_path=self.cfg_path,
                              port=DSU_PORT)
         self.bridge.log_sink = self._on_log
@@ -286,6 +297,11 @@ class App:
         self.zero_ui = self._gain_cell(card, 7, 2, self._apply_zero,
                                        slider_width=130, minv=-90, maxv=90,
                                        step=1, entry_width=5, initial=0.0)
+        tk.Label(card, text="平滑", font=("Segoe UI", 8), fg=MUTED, bg=CARD,
+                 anchor="w").grid(row=7, column=3, sticky="w", padx=(8, 4), pady=(4, 2))
+        self.smooth_ui = self._gain_cell(card, 7, 4, self._apply_smooth,
+                                         slider_width=90, minv=0.0, maxv=0.95,
+                                         step=0.05, initial=0.0)
 
         self.vals = {}
         info = [("game", "游戏"), ("clients", "DSU 客户端"),
@@ -362,7 +378,7 @@ class App:
 
     def open_dir(self):
         try:
-            os.startfile(app_dir())
+            os.startfile(data_dir())
         except Exception as exc:
             self._append(f"[系统] 打开目录失败: {exc}")
 
@@ -441,6 +457,12 @@ class App:
         return self.bridge.set_game_gain(self._current_games[0], "pitch_zero_deg",
                                          value, lo=-90.0, hi=90.0)
 
+    def _apply_smooth(self, value):
+        if not self._current_games:
+            return None
+        return self.bridge.set_game_gain(self._current_games[0], "smooth",
+                                         value, lo=0.0, hi=0.95)
+
     def _append(self, line):
         self.log.configure(state="normal")
         self.log.insert("end", line + "\n")
@@ -514,6 +536,16 @@ class App:
             if games:
                 zval = gg.get(games[0], {}).get("pitch_zero_deg", 0.0)
             self._set_gain_ui(zui, float(zval))
+        sui = self.smooth_ui
+        try:
+            sfocused = self.root.focus_get() is sui["ent"]
+        except Exception:
+            sfocused = False
+        if not sfocused and not sui["slider"].dragging:
+            sval = 0.0
+            if games:
+                sval = gg.get(games[0], {}).get("smooth", 0.0)
+            self._set_gain_ui(sui, float(sval))
         gtext = " / ".join(games) if games else "—"
         self.vals["game"].configure(
             text=gtext if len(gtext) <= 46 else gtext[:45] + "…")
@@ -566,27 +598,56 @@ class App:
 
 
 def ensure_files():
-    """打包成 exe 后，把内置的默认配置/profile 复制到 exe 旁边（只补缺失的）。"""
-    if not getattr(sys, "frozen", False):
-        return
-    base = app_dir()
+    """把内置默认配置/profile 补到用户数据目录（只补缺失），并迁移旧位置的数据。"""
+    base = data_dir()
     meipass = getattr(sys, "_MEIPASS", app_dir())
     for name in ("betop_config.json",):
         dst = os.path.join(base, name)
-        src = os.path.join(meipass, name)
-        if not os.path.exists(dst) and os.path.exists(src):
+        if os.path.exists(dst):
+            continue
+        for src in (os.path.join(meipass, name), os.path.join(app_dir(), name)):
+            if os.path.exists(src):
+                try:
+                    shutil.copy2(src, dst)
+                except Exception:
+                    pass
+                break
+    for dname in ("profiles", "games"):
+        dst = os.path.join(base, dname)
+        if os.path.isdir(dst):
+            continue
+        for src in (os.path.join(meipass, dname), os.path.join(app_dir(), dname)):
+            if os.path.isdir(src):
+                try:
+                    shutil.copytree(src, dst)
+                except Exception:
+                    pass
+                break
+        try:
+            os.makedirs(dst, exist_ok=True)
+        except OSError:
+            pass
+    # 旧版把用户数据放在 exe 旁边：一次性迁移过来
+    old = app_dir()
+    if os.path.abspath(old) == os.path.abspath(base):
+        return
+    for name in ("slot_gains.json", "betop_config.json"):
+        src, dst = os.path.join(old, name), os.path.join(base, name)
+        if os.path.exists(src) and not os.path.exists(dst):
             try:
                 shutil.copy2(src, dst)
             except Exception:
                 pass
-    dst_dir = os.path.join(base, "profiles")
-    src_dir = os.path.join(meipass, "profiles")
-    if not os.path.isdir(dst_dir) and os.path.isdir(src_dir):
-        try:
-            shutil.copytree(src_dir, dst_dir)
-        except Exception:
-            pass
-
+    src_g = os.path.join(old, "games")
+    dst_g = os.path.join(base, "games")
+    if os.path.isdir(src_g) and os.path.isdir(dst_g):
+        for name in os.listdir(src_g):
+            dst = os.path.join(dst_g, name)
+            if name.endswith(".json") and not os.path.exists(dst):
+                try:
+                    shutil.copy2(os.path.join(src_g, name), dst)
+                except Exception:
+                    pass
 
 def main():
     try:
