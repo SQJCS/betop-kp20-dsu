@@ -319,9 +319,8 @@ SwitchBridge.spec       PyInstaller 配置
 校准体感.bat             运行轴标定（约 30 秒，结果写 calibration.txt）
 calibration.txt         最近一次标定结果
 tools/calibrate.py      轴标定脚本（自动生成设备 profile）
-tools/imu_capture.py    原始 IMU 抓包（只读，支持 --ids）
+tools/imu_capture.py    原始 IMU 抓包（只读，诊断用）
 tools/dsu_probe.py      DSU 协议自检客户端
-tools/make_icon.py      生成图标资源
 ```
 
 ## 后续可扩展
