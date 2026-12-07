@@ -518,6 +518,7 @@ class Pad:
         self.profile_mtime = 0.0
         self.thread = None
         self.active = True
+        self.born = time.perf_counter()
         self.smooth = None
         self.lock = threading.Lock()
 
@@ -638,8 +639,14 @@ class Bridge:
             present = {path for path, _ in entries}
             with self.pads_lock:
                 pads = list(self.pads)
+            now = time.perf_counter()
             for pad in pads:
                 if pad.path not in present:
+                    self.drop_pad(pad)
+                    continue
+                ref = pad.last or pad.born
+                if now - ref > 5.0:
+                    self.log(f"手柄{pad.slot} 已 5 秒无数据，释放槽位")
                     self.drop_pad(pad)
             for path, ids in entries:
                 if not self.running:
