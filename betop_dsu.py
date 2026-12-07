@@ -517,13 +517,26 @@ def stick8(v12):
 
 
 def device_key(ids, dev):
-    """设备唯一键：优先序列号，其次 VID/PID+产品串+路径哈希。"""
+    """设备唯一键：优先序列号；没有序列号时用路径哈希兜底。
+
+    ids 在某些设备上是完整路径，这里统一归一化成 VID_xxxx&PID_xxxx，
+    避免把会变的实例路径写进键里。
+    """
+    import re
+    path = getattr(dev, "path", "") or ""
+    m = re.search(r"vid[&_]([0-9a-fA-F]+)[&_]pid[&_]([0-9a-fA-F]+)", path, re.I)
+    if m:
+        vid = m.group(1)[-4:].upper()
+        pid = m.group(2)[-4:].upper()
+        vidpid = f"VID_{vid}&PID_{pid}"
+    else:
+        vidpid = ids.split("|")[0]
+    product = getattr(dev, "product", "") or ""
     serial = (getattr(dev, "serial", "") or "").strip()
-    base = f"{ids}|{getattr(dev, 'product', '')}"
     if serial:
-        return f"{base}|SN:{serial}"
-    h = hashlib.sha1((getattr(dev, "path", "") or "").encode("utf-8")).hexdigest()[:12]
-    return f"{base}|PATH:{h}"
+        return f"{vidpid}|{product}|SN:{serial}"
+    h = hashlib.sha1(path.encode("utf-8")).hexdigest()[:12]
+    return f"{vidpid}|{product}|PATH:{h}"
 
 
 class Pad:
@@ -585,6 +598,12 @@ class Bridge:
         self.devices_path = (os.path.join(os.path.dirname(cfg_path), "devices.json")
                              if cfg_path else "")
         self.devices = read_cfg(self.devices_path) if self.devices_path else {}
+        # 清掉早期版本用完整设备路径做键的条目
+        bad = [k for k in list(self.devices) if k.startswith("\\\\?\\hid")]
+        for k in bad:
+            self.devices.pop(k, None)
+        if bad:
+            self._save_devices()
         self._migrated = False
         self.slot_gains = read_cfg(self.gains_path) if self.gains_path else {}
 
@@ -641,12 +660,10 @@ class Bridge:
             pad.thread = threading.Thread(target=self.pad_reader, args=(pad,),
                                           daemon=True)
             pad.thread.start()
-            if not self._migrated:
-                self._migrated = True
-                try:
-                    self.migrate_slots()
-                except Exception:
-                    pass
+            try:
+                self.adopt_device(pad)
+            except Exception:
+                pass
         self.log(f"手柄{slot}: {pad.product or ids}  key={pad.key}" +
                  (f"  配置: {os.path.basename(prof)}" if prof else "  配置: 通用"))
 
@@ -795,7 +812,7 @@ class Bridge:
         return str((self.devices.get(key) or {}).get("alias", "")) if key else ""
 
     def _save_devices(self):
-        if not self.devices_path:
+        if not self.devices_path or not self.devices:
             return
         try:
             with open(self.devices_path, "w", encoding="utf-8") as f:
@@ -839,6 +856,38 @@ class Bridge:
     def connected_keys(self):
         with self.pads_lock:
             return [p.key for p in self.pads if getattr(p, "key", "")]
+
+    def adopt_device(self, pad):
+        """新设备首次出现时：采纳旧槽位配置 / 当前方案里属于它的配置。"""
+        key = getattr(pad, "key", "")
+        if not key or key in self.devices:
+            return
+        entry = {}
+        settings = dict(self.slot_gains.get(str(pad.slot)) or {})
+        alias = str(self.aliases.get(str(pad.slot), ""))
+        if settings or alias:
+            entry = {"settings": settings}
+            if alias:
+                entry["alias"] = alias
+        name = self.active_preset_name()
+        if name:
+            path = os.path.join(self.presets_dir(), name + ".json")
+            data = read_cfg(path) if os.path.exists(path) else {}
+            devs = data.get("devices")
+            if devs is None:
+                conf = (data.get("slots") or {}).get(str(pad.slot))
+                if conf:
+                    entry["settings"] = conf
+            else:
+                item = devs.get(key)
+                if item:
+                    entry["settings"] = item.get("settings") or entry.get("settings")
+                    if item.get("alias"):
+                        entry["alias"] = item["alias"]
+        if entry:
+            self.devices[key] = entry
+            self._save_devices()
+            self.log(f"采纳设备配置: {key}")
 
     def migrate_slots(self):
         """旧的按槽位配置 -> 当前槽位上设备的配置（只做一次）。"""
@@ -945,7 +994,8 @@ class Bridge:
                 cur["alias"] = entry["alias"]
             self.devices[key] = cur
             applied += 1
-        self._save_devices()
+        if applied:
+            self._save_devices()
         self.set_active_preset(name)
         self.log(f"已加载方案: {name}（匹配 {applied} 台设备）")
         return True
