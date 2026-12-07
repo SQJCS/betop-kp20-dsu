@@ -1002,6 +1002,9 @@ class Bridge:
         if not d or not name:
             return False
         keys = self.connected_keys()
+        if not keys:
+            self.log("没有连接的手柄，方案未保存")
+            return False
         data = {"devices": {k: {"alias": self.device_alias(k),
                                 "settings": self.device_conf(k)}
                             for k in keys}}

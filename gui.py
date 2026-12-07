@@ -414,10 +414,9 @@ class App:
             side="left", padx=(4, 0))
         self._button(pframe, "删除", self.delete_preset, "#3a4358").pack(
             side="left", padx=(4, 0))
-        self.saved_lbl = tk.Label(pframe, text="", font=("Segoe UI", 9),
+        self.pframe = pframe
+        self.saved_lbl = tk.Label(card, text="", font=("Segoe UI", 9),
                                   fg=GREEN, bg=CARD, anchor="w")
-        # 用 place 放置，不参与布局计算，避免改变宽度时把上面的滑块挤歪
-        self.saved_lbl.place(relx=1.0, x=8, rely=0.5, anchor="w")
 
         btns = tk.Frame(self.root, bg=BG)
         btns.pack(fill="x", padx=20, pady=(4, 8))
@@ -598,6 +597,13 @@ class App:
     def _flash(self, text):
         text = text if len(text) <= 16 else text[:15] + "…"
         self.saved_lbl.configure(text=text)
+        try:
+            x = self.pframe.winfo_x() + self.pframe.winfo_width() + 8
+            y = self.pframe.winfo_y() + 4
+            self.saved_lbl.place(x=x, y=y, anchor="nw")
+            self.saved_lbl.lift()
+        except tk.TclError:
+            pass
         if getattr(self, "_flash_job", None):
             try:
                 self.root.after_cancel(self._flash_job)
@@ -616,6 +622,8 @@ class App:
             self.preset_var.set(name)
             self._flash(f"已保存「{name}」")
             self._append(f"[系统] 方案已保存: {name}")
+        else:
+            self._flash("没有手柄，未保存")
 
     def save_preset_as(self):
         name = simpledialog.askstring("新建方案", "给这套参数起个名字：",
@@ -629,6 +637,8 @@ class App:
             self.preset_var.set(name)
             self._flash(f"已保存「{name}」")
             self._append(f"[系统] 方案已保存: {name}")
+        else:
+            self._flash("没有手柄，未保存")
 
     def rename_pad(self):
         slot = self.active_slot
