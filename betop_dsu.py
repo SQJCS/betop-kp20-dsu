@@ -718,33 +718,141 @@ class Bridge:
                 self.log(f"init 0x{pkt[1]:02x} ok={ok} err={err}")
             time.sleep(0.05)
 
-    def slot_gain(self, slot):
-        """返回该槽位的 (pitch_gain, yaw_gain)。"""
-        g = self.slot_gains.get(str(slot)) or {}
-        try:
-            return float(g.get("pitch_gain", 1.0)), float(g.get("yaw_gain", 1.0))
-        except (TypeError, ValueError):
-            return 1.0, 1.0
+    SLOT_DEFAULTS = {
+        "pitch_gain": 1.0, "yaw_gain": 1.0,
+        "pitch_up_gain": 1.0, "pitch_down_gain": 1.0,
+        "pitch_zero_deg": 0.0, "smooth": 0.0,
+    }
+    SLOT_RANGES = {
+        "pitch_gain": (0.2, 3.0), "yaw_gain": (0.2, 3.0),
+        "pitch_up_gain": (0.2, 3.0), "pitch_down_gain": (0.2, 3.0),
+        "pitch_zero_deg": (-90.0, 90.0), "smooth": (0.0, 0.95),
+    }
 
-    def set_slot_gain(self, slot, axis, value):
-        """设置并持久化某槽位的 pitch_gain / yaw_gain（0.2~3.0）。"""
+    def slot_conf(self, slot):
+        """某槽位的完整参数（默认值 + 已保存值）。"""
+        cfg = dict(self.SLOT_DEFAULTS)
+        saved = self.slot_gains.get(str(slot)) or {}
+        for k in self.SLOT_DEFAULTS:
+            if k in saved:
+                try:
+                    cfg[k] = float(saved[k])
+                except (TypeError, ValueError):
+                    pass
+        return cfg
+
+    def set_slot_setting(self, slot, key, value):
+        if key not in self.SLOT_RANGES:
+            return None
+        lo, hi = self.SLOT_RANGES[key]
         try:
-            value = max(0.2, min(3.0, float(value)))
+            value = max(lo, min(hi, float(value)))
         except (TypeError, ValueError):
             return None
-        key = str(slot)
-        g = dict(self.slot_gains.get(key) or {})
-        g[axis] = round(value, 2)
-        self.slot_gains[key] = g
-        if self.gains_path:
-            try:
-                with open(self.gains_path, "w", encoding="utf-8") as f:
-                    json.dump(self.slot_gains, f, ensure_ascii=False, indent=2)
-                    f.write("\n")
-            except OSError:
-                pass
-        self.log(f"槽位{slot} {axis} = {value:.2f}")
-        return g[axis]
+        value = round(value, 1) if key == "pitch_zero_deg" else round(value, 2)
+        data = dict(self.slot_gains.get(str(slot)) or {})
+        data[key] = value
+        self.slot_gains[str(slot)] = data
+        self._save_slot_gains()
+        self.log(f"槽位{slot} {key} = {value}")
+        return value
+
+    def _save_slot_gains(self):
+        if not self.gains_path:
+            return
+        try:
+            with open(self.gains_path, "w", encoding="utf-8") as f:
+                json.dump(self.slot_gains, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+        except OSError:
+            pass
+
+    # ---------------- 命名方案（presets） ----------------
+    def presets_dir(self):
+        if not self.gains_path:
+            return ""
+        return os.path.join(os.path.dirname(self.gains_path), "presets")
+
+    def preset_state_path(self):
+        if not self.gains_path:
+            return ""
+        return os.path.join(os.path.dirname(self.gains_path), "preset_state.json")
+
+    def list_presets(self):
+        d = self.presets_dir()
+        if not d or not os.path.isdir(d):
+            return []
+        return sorted(n[:-5] for n in os.listdir(d) if n.endswith(".json"))
+
+    def active_preset_name(self):
+        path = self.preset_state_path()
+        if not path or not os.path.exists(path):
+            return ""
+        return str((read_cfg(path) or {}).get("active", ""))
+
+    def set_active_preset(self, name):
+        path = self.preset_state_path()
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"active": name}, f, ensure_ascii=False)
+                f.write("\n")
+        except OSError:
+            pass
+
+    def save_preset(self, name):
+        d = self.presets_dir()
+        name = (name or "").strip()
+        if not d or not name:
+            return False
+        try:
+            os.makedirs(d, exist_ok=True)
+            data = {"slots": {str(s): self.slot_conf(s) for s in range(4)}}
+            with open(os.path.join(d, name + ".json"), "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+        except OSError:
+            return False
+        self.set_active_preset(name)
+        self.log(f"已保存方案: {name}")
+        return True
+
+    def load_preset(self, name):
+        d = self.presets_dir()
+        if not d:
+            return False
+        path = os.path.join(d, name + ".json")
+        if not os.path.exists(path):
+            return False
+        slots = (read_cfg(path) or {}).get("slots") or {}
+        for s in range(4):
+            conf = dict(self.SLOT_DEFAULTS)
+            saved = slots.get(str(s)) or {}
+            for k in self.SLOT_DEFAULTS:
+                if k in saved:
+                    try:
+                        conf[k] = float(saved[k])
+                    except (TypeError, ValueError):
+                        pass
+            self.slot_gains[str(s)] = conf
+        self._save_slot_gains()
+        self.set_active_preset(name)
+        self.log(f"已加载方案: {name}")
+        return True
+
+    def delete_preset(self, name):
+        d = self.presets_dir()
+        if not d:
+            return False
+        try:
+            os.remove(os.path.join(d, name + ".json"))
+        except OSError:
+            return False
+        if self.active_preset_name() == name:
+            self.set_active_preset("")
+        self.log(f"已删除方案: {name}")
+        return True
 
     def set_game_gain(self, game, axis, value, lo=0.2, hi=3.0):
         """把某个游戏的增益写进 games/<游戏exe>.json（保留其它键）。"""
@@ -853,14 +961,10 @@ class Bridge:
         accel = [accel[i] for i in c["accel_order"]]
         gyro = [gyro[i] for i in c["gyro_order"]]
 
-        # 姿势零点：把用户自然握持的角度当作水平（旋转加速度的俯仰分量）。
-        # 游戏用重力方向判断“上/下”时，这样手腕翻转就能产生和水平抬起一样的信号。
-        zero = 0.0
-        if game_cfg:
-            try:
-                zero = float(game_cfg.get("pitch_zero_deg", 0.0))
-            except (TypeError, ValueError):
-                zero = 0.0
+        sc = self.slot_conf(slot)
+
+        # 姿势零点（按槽位）：把自然握持的角度当作水平
+        zero = float(sc["pitch_zero_deg"])
         if zero:
             th = math.radians(zero)
             cz, sz = math.cos(th), math.sin(th)
@@ -882,28 +986,15 @@ class Bridge:
             gyro[1] -= dz
             gyro[2] += dy
 
-        # 按游戏覆盖（games/<游戏exe>.json）：不同游戏对轴/方向/增益的期望可能不同
-        if game_cfg:
-            gyro[0] *= float(game_cfg.get("pitch_sign", 1))
-            gyro[1] *= float(game_cfg.get("yaw_sign", 1))
-            gyro[2] *= float(game_cfg.get("roll_sign", 1))
-            gyro[1] *= float(game_cfg.get("yaw_gain", 1.0))
-            gyro[0] *= float(game_cfg.get("pitch_gain", 1.0))
-            # 上下分开增益：游戏对「上/下」的判定阈值可能不对称
-            up_gain = float(game_cfg.get("pitch_up_gain", 1.0))
-            down_gain = float(game_cfg.get("pitch_down_gain", 1.0))
-            if gyro[0] > 0:
-                gyro[0] *= up_gain
-            else:
-                gyro[0] *= down_gain
+        # 槽位参数：灵敏度、上下分开增益、平滑（全部按槽位保存）
+        gyro[0] *= float(sc["pitch_gain"])
+        gyro[1] *= float(sc["yaw_gain"])
+        if gyro[0] > 0:
+            gyro[0] *= float(sc["pitch_up_gain"])
+        else:
+            gyro[0] *= float(sc["pitch_down_gain"])
 
-        # 可选低通平滑：按游戏/设备配置的 smooth(0~0.95) 对陀螺仪做 EMA
-        smooth = 0.0
-        for src in (c, game_cfg or {}):
-            try:
-                smooth = max(smooth, float(src.get("smooth", 0.0)))
-            except (TypeError, ValueError):
-                pass
+        smooth = max(float(c.get("smooth", 0.0)), float(sc["smooth"]))
         if smooth > 0.0:
             alpha = max(0.05, min(0.95, smooth))
             with pad.lock:
@@ -913,11 +1004,6 @@ class Bridge:
                     pad.smooth = [alpha * gyro[i] + (1 - alpha) * pad.smooth[i]
                                   for i in range(3)]
                 gyro = pad.smooth[:]
-
-        # 槽位级增益：GUI 里每个槽位单独调的 X/Y 灵敏度
-        slot_pitch, slot_yaw = self.slot_gain(slot)
-        gyro[0] *= slot_pitch
-        gyro[1] *= slot_yaw
 
         lx = stick8(st["lx"])
         ly = stick8(st["ly"])
@@ -1134,6 +1220,9 @@ class Bridge:
             return
         if self._manager_thread and self._manager_thread.is_alive():
             self.stop()
+        name = self.active_preset_name()
+        if name and name in self.list_presets():
+            self.load_preset(name)
         self.running = True
         self.clients.clear()
         self.sock = None
@@ -1184,7 +1273,6 @@ class Bridge:
             with p.lock:
                 frames = p.frames
                 age = (now - p.last) if p.last else None
-            pg, yg = self.slot_gain(p.slot)
             info.append({
                 "slot": p.slot,
                 "ids": p.ids,
@@ -1193,8 +1281,7 @@ class Bridge:
                             if p.profile_path else "(通用配置)"),
                 "frames": frames,
                 "age": age,
-                "pitch_gain": pg,
-                "yaw_gain": yg,
+                "settings": self.slot_conf(p.slot),
             })
         alive = self._thread is not None and self._thread.is_alive()
         games = sorted({v[2] for v in self.clients.values() if v[2]})

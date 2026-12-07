@@ -14,7 +14,7 @@ import sys
 import threading
 import tkinter as tk
 import winreg
-from tkinter import scrolledtext
+from tkinter import messagebox, scrolledtext, simpledialog, ttk
 
 from PIL import Image, ImageTk
 
@@ -223,7 +223,10 @@ class App:
         if self._auto_state and current_autostart_command() != autostart_command():
             set_autostart(True)
 
+        self.active_slot = 0
         self._build_ui()
+        self.select_slot(0)
+        self.reload_presets()
         self.root.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
         self.root.after(300, self._poll)
         self._start_tray()
@@ -254,67 +257,54 @@ class App:
         self.state_lbl = tk.Label(card, text="● 已停止", font=("Segoe UI", 11, "bold"),
                                   fg=RED, bg=CARD, anchor="w")
         self.state_lbl.grid(row=0, column=0, columnspan=4, sticky="w",
-                            padx=14, pady=(12, 4))
+                            padx=14, pady=(12, 6))
 
-        headers = ["槽位", "手柄", "上下 X", "左右 Y", "上↑", "下↓"]
-        for c, h in enumerate(headers):
-            tk.Label(card, text=h, font=("Segoe UI", 8), fg=MUTED, bg=CARD,
-                     anchor="w").grid(row=1, column=c, sticky="w",
-                                      padx=(14 if c == 0 else 8, 6), pady=(0, 2))
-        self.slot_labels = {}
-        self.gain_ui = {}
+        tabs = tk.Frame(card, bg=CARD)
+        tabs.grid(row=1, column=0, columnspan=4, sticky="w", padx=12, pady=(0, 4))
+        self.slot_buttons = []
         for slot in range(4):
-            r = 2 + slot
-            tk.Label(card, text="①②③④"[slot], font=("Segoe UI", 10, "bold"),
-                     fg=ACCENT, bg=CARD).grid(row=r, column=0, sticky="w",
-                                              padx=(14, 6), pady=2)
-            lbl = tk.Label(card, text="—", font=("Segoe UI", 9), fg=FG, bg=CARD,
-                           anchor="w", width=21)
-            lbl.grid(row=r, column=1, sticky="w", padx=(0, 6), pady=2)
-            self.slot_labels[slot] = lbl
-            for c, axis in ((2, "pitch_gain"), (3, "yaw_gain")):
-                self.gain_ui[(slot, axis)] = self._gain_cell(
-                    card, r, c, lambda v, s=slot, a=axis: self._apply_gain(s, a, v))
+            b = tk.Button(tabs, text="①②③④"[slot], font=("Segoe UI", 10, "bold"),
+                          bg="#1b2438", fg=FG, activebackground=ACCENT,
+                          relief="flat", bd=0, padx=10, pady=2,
+                          command=lambda s=slot: self.select_slot(s))
+            b.pack(side="left", padx=(0, 4))
+            self.slot_buttons.append(b)
+        self.slot_device = tk.Label(tabs, text="（空槽位）", font=("Segoe UI", 9),
+                                    fg=MUTED, bg=CARD, anchor="w")
+        self.slot_device.pack(side="left", padx=10)
 
-        tk.Label(card, text="游戏预设", font=("Segoe UI", 8), fg=MUTED, bg=CARD,
-                 anchor="w").grid(row=6, column=0, sticky="w", padx=(14, 6), pady=(4, 2))
-        self.game_label = tk.Label(card, text="—", font=("Segoe UI", 9), fg=ACCENT,
-                                   bg=CARD, anchor="w", width=21)
-        self.game_label.grid(row=6, column=1, sticky="w", padx=(0, 6), pady=(4, 2))
-        self.game_gain_ui = {}
-        for c, axis in ((2, "pitch_gain"), (3, "yaw_gain"),
-                        (4, "pitch_up_gain"), (5, "pitch_down_gain")):
-            self.game_gain_ui[axis] = self._gain_cell(
-                card, 6, c, lambda v, a=axis: self._apply_game_gain(a, v),
-                slider_width=76 if c >= 4 else 96)
-        self._current_games = []
+        self.setting_ui = {}
+        specs = [
+            ("pitch_gain", "上下 X", 0.2, 3.0, 0.05, 2),
+            ("yaw_gain", "左右 Y", 0.2, 3.0, 0.05, 2),
+            ("pitch_up_gain", "上↑", 0.2, 3.0, 0.05, 2),
+            ("pitch_down_gain", "下↓", 0.2, 3.0, 0.05, 2),
+            ("pitch_zero_deg", "姿势零点 °", -90.0, 90.0, 1.0, 0),
+            ("smooth", "平滑", 0.0, 0.95, 0.05, 2),
+        ]
+        for i, (key, label, lo, hi, step, dec) in enumerate(specs):
+            tk.Label(card, text=label, font=("Segoe UI", 9), fg=MUTED, bg=CARD,
+                     anchor="w", width=11).grid(row=2 + i, column=0, sticky="w",
+                                                padx=(14, 6), pady=2)
+            self.setting_ui[key] = self._gain_cell(
+                card, 2 + i, 1, lambda v, k=key: self._apply_setting(k, v),
+                slider_width=230, minv=lo, maxv=hi, step=step,
+                entry_width=5, initial=0.0, decimals=dec)
 
-        tk.Label(card, text="姿势零点", font=("Segoe UI", 8), fg=MUTED, bg=CARD,
-                 anchor="w").grid(row=7, column=0, sticky="w", padx=(14, 6), pady=(4, 2))
-        tk.Label(card, text="把当前握持角度当水平（度，-90~90）",
-                 font=("Segoe UI", 8), fg=MUTED, bg=CARD, anchor="w").grid(
-                     row=7, column=1, sticky="w", padx=(0, 6), pady=(4, 2))
-        self.zero_ui = self._gain_cell(card, 7, 2, self._apply_zero,
-                                       slider_width=130, minv=-90, maxv=90,
-                                       step=1, entry_width=5, initial=0.0)
-        tk.Label(card, text="平滑", font=("Segoe UI", 8), fg=MUTED, bg=CARD,
-                 anchor="w").grid(row=7, column=3, sticky="w", padx=(8, 4), pady=(4, 2))
-        self.smooth_ui = self._gain_cell(card, 7, 4, self._apply_smooth,
-                                         slider_width=90, minv=0.0, maxv=0.95,
-                                         step=0.05, initial=0.0)
-
-        self.vals = {}
-        info = [("game", "游戏"), ("clients", "DSU 客户端"),
-                ("frames", "已读帧数"), ("age", "数据年龄")]
-        for i, (key, label) in enumerate(info):
-            r, c = 8 + i // 2, (i % 2) * 2
-            tk.Label(card, text=label, font=("Segoe UI", 9), fg=MUTED,
-                     bg=CARD, anchor="w").grid(row=r, column=c, sticky="w",
-                                               padx=(14, 6), pady=3)
-            v = tk.Label(card, text="—", font=("Segoe UI", 9, "bold"), fg=FG,
-                         bg=CARD, anchor="w", justify="left", wraplength=260)
-            v.grid(row=r, column=c + 1, sticky="w", padx=(0, 14), pady=3)
-            self.vals[key] = v
+        prow = 8
+        tk.Label(card, text="方案", font=("Segoe UI", 9), fg=MUTED, bg=CARD,
+                 anchor="w").grid(row=prow, column=0, sticky="w", padx=(14, 6),
+                                  pady=(8, 2))
+        self.preset_var = tk.StringVar(value="")
+        self.preset_box = ttk.Combobox(card, textvariable=self.preset_var,
+                                       values=[], width=22, state="readonly")
+        self.preset_box.grid(row=prow, column=1, sticky="w", padx=(0, 8), pady=(8, 2))
+        self.preset_box.bind("<<ComboboxSelected>>", lambda e: self.load_selected_preset())
+        pb = tk.Frame(card, bg=CARD)
+        pb.grid(row=prow, column=2, columnspan=2, sticky="w", pady=(8, 2))
+        self._button(pb, "保存", self.save_preset, "#3a4358").pack(side="left")
+        self._button(pb, "另存为", self.save_preset_as, "#3a4358").pack(side="left", padx=6)
+        self._button(pb, "删除", self.delete_preset, "#3a4358").pack(side="left")
 
         btns = tk.Frame(self.root, bg=BG)
         btns.pack(fill="x", padx=20, pady=(4, 8))
@@ -409,7 +399,8 @@ class App:
         self.root.focus_force()
 
     def _gain_cell(self, parent, row, col, on_apply, slider_width=96,
-                   minv=None, maxv=None, step=None, entry_width=4, initial=1.0):
+                   minv=None, maxv=None, step=None, entry_width=4,
+                   initial=1.0, decimals=2):
         """滑块 + 输入框组合，拖拽/输入互相同步。"""
         frame = tk.Frame(parent, bg=CARD)
         frame.grid(row=row, column=col, padx=4, pady=2, sticky="w")
@@ -430,38 +421,82 @@ class App:
                 return
             got = on_apply(v)
             if got is not None:
-                var.set(f"{got:.2f}")
+                var.set(f"{got:.{decimals}f}")
                 slider.set(got)
 
         slider.on_commit = commit
         ent.bind("<Return>", lambda ev: commit())
         ent.bind("<FocusOut>", lambda ev: commit())
-        return {"slider": slider, "var": var, "ent": ent}
+        return {"slider": slider, "var": var, "ent": ent, "decimals": decimals}
 
     @staticmethod
     def _set_gain_ui(ui, value):
         ui["slider"].set(value)
-        ui["var"].set(f"{value:.2f}")
+        ui["var"].set(f"{value:.{ui.get('decimals', 2)}f}")
 
-    def _apply_gain(self, slot, axis, value):
-        return self.bridge.set_slot_gain(slot, axis, value)
+    def _apply_setting(self, key, value):
+        return self.bridge.set_slot_setting(self.active_slot, key, value)
 
-    def _apply_game_gain(self, axis, value):
-        if not self._current_games:
-            return None
-        return self.bridge.set_game_gain(self._current_games[0], axis, value)
+    def select_slot(self, slot):
+        self.active_slot = slot
+        for i, b in enumerate(self.slot_buttons):
+            b.configure(bg=ACCENT if i == slot else "#1b2438",
+                        fg="#08101c" if i == slot else FG)
+        self.refresh_setting_ui()
 
-    def _apply_zero(self, value):
-        if not self._current_games:
-            return None
-        return self.bridge.set_game_gain(self._current_games[0], "pitch_zero_deg",
-                                         value, lo=-90.0, hi=90.0)
+    def refresh_setting_ui(self):
+        conf = self.bridge.slot_conf(self.active_slot)
+        for key, ui in self.setting_ui.items():
+            try:
+                focused = self.root.focus_get() is ui["ent"]
+            except Exception:
+                focused = False
+            if not focused and not ui["slider"].dragging:
+                self._set_gain_ui(ui, float(conf.get(key, 0.0)))
 
-    def _apply_smooth(self, value):
-        if not self._current_games:
-            return None
-        return self.bridge.set_game_gain(self._current_games[0], "smooth",
-                                         value, lo=0.0, hi=0.95)
+    # ---------------- 方案 ----------------
+    def reload_presets(self):
+        names = self.bridge.list_presets()
+        self.preset_box.configure(values=names)
+        active = self.bridge.active_preset_name()
+        if active in names:
+            self.preset_var.set(active)
+
+    def save_preset(self):
+        name = self.preset_var.get().strip()
+        if not name:
+            self.save_preset_as()
+            return
+        if self.bridge.save_preset(name):
+            self.reload_presets()
+            self.preset_var.set(name)
+            self._append(f"[系统] 方案已保存: {name}")
+
+    def save_preset_as(self):
+        name = simpledialog.askstring("保存方案", "给这套参数起个名字：",
+                                      parent=self.root)
+        if not name or not name.strip():
+            return
+        name = name.strip()
+        if self.bridge.save_preset(name):
+            self.reload_presets()
+            self.preset_var.set(name)
+            self._append(f"[系统] 方案已保存: {name}")
+
+    def load_selected_preset(self):
+        name = self.preset_var.get()
+        if name and self.bridge.load_preset(name):
+            self.refresh_setting_ui()
+            self._append(f"[系统] 已加载方案: {name}")
+
+    def delete_preset(self):
+        name = self.preset_var.get()
+        if not name:
+            return
+        if messagebox.askyesno("删除方案", f"确定删除「{name}」？", parent=self.root):
+            self.bridge.delete_preset(name)
+            self.preset_var.set("")
+            self.reload_presets()
 
     def _append(self, line):
         self.log.configure(state="normal")
@@ -499,61 +534,19 @@ class App:
             self.state_lbl.configure(text="● 已停止", fg=RED)
         by_slot = {p["slot"]: p for p in (st.get("pads") or [])}
         for slot in range(4):
-            p = by_slot.get(slot)
-            name = (p["product"] or p["ids"]) if p else "—"
-            self.slot_labels[slot].configure(
-                text=name if len(name) <= 24 else name[:23] + "…")
-            for axis in ("pitch_gain", "yaw_gain"):
-                ui = self.gain_ui[(slot, axis)]
-                try:
-                    focused = self.root.focus_get() is ui["ent"]
-                except Exception:
-                    focused = False
-                if p and not focused and not ui["slider"].dragging:
-                    self._set_gain_ui(ui, float(p.get(axis, 1.0)))
-        games = st.get("games") or []
-        self._current_games = games
-        self.game_label.configure(text=(games[0] if games else "—"))
-        gg = st.get("game_gains") or {}
-        for axis in ("pitch_gain", "yaw_gain", "pitch_up_gain", "pitch_down_gain"):
-            ui = self.game_gain_ui[axis]
-            try:
-                focused = self.root.focus_get() is ui["ent"]
-            except Exception:
-                focused = False
-            if not focused and not ui["slider"].dragging:
-                val = 1.0
-                if games:
-                    val = gg.get(games[0], {}).get(axis, 1.0)
-                self._set_gain_ui(ui, float(val))
-        zui = self.zero_ui
-        try:
-            zfocused = self.root.focus_get() is zui["ent"]
-        except Exception:
-            zfocused = False
-        if not zfocused and not zui["slider"].dragging:
-            zval = 0.0
-            if games:
-                zval = gg.get(games[0], {}).get("pitch_zero_deg", 0.0)
-            self._set_gain_ui(zui, float(zval))
-        sui = self.smooth_ui
-        try:
-            sfocused = self.root.focus_get() is sui["ent"]
-        except Exception:
-            sfocused = False
-        if not sfocused and not sui["slider"].dragging:
-            sval = 0.0
-            if games:
-                sval = gg.get(games[0], {}).get("smooth", 0.0)
-            self._set_gain_ui(sui, float(sval))
-        gtext = " / ".join(games) if games else "—"
-        self.vals["game"].configure(
-            text=gtext if len(gtext) <= 46 else gtext[:45] + "…")
-        self.vals["clients"].configure(text=str(st["clients"]))
-        self.vals["frames"].configure(text=str(st["frames"]))
-        age = st["age"]
-        self.vals["age"].configure(
-            text="—" if age is None else f"{age*1000:.0f} ms")
+            b = self.slot_buttons[slot]
+            if slot in by_slot:
+                b.configure(text="①②③④"[slot])
+            else:
+                b.configure(text="①②③④"[slot])
+        pad = by_slot.get(self.active_slot)
+        if pad:
+            name = pad["product"] or pad["ids"]
+            self.slot_device.configure(
+                text=name if len(name) <= 34 else name[:33] + "…", fg=FG)
+        else:
+            self.slot_device.configure(text="（空槽位）", fg=MUTED)
+        self.refresh_setting_ui()
 
     # ---------------- 托盘 ----------------
     def _start_tray(self):
