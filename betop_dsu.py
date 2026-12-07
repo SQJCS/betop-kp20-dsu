@@ -264,13 +264,15 @@ class HidDevice:
         self.ev = k32.CreateEventW(None, True, False, None)
         self.ov = OVERLAPPED()
         self.ov.hEvent = self.ev
-        self.buf = (ctypes.c_ubyte * 64)()
+        # 缓冲区要 >= 设备输入报文长度：USB 手柄常是 64 字节，
+        # 蓝牙 HID（如 Switch 手柄走蓝牙）可以是 362 字节，用小了会报 err=1784。
+        self.buf = (ctypes.c_ubyte * 1024)()
         self.nref = wt.DWORD(0)
 
     def read(self, timeout_ms=200):
         k32.ResetEvent(self.ev)
         self.nref.value = 0
-        ok = k32.ReadFile(self.h, self.buf, 64, ctypes.byref(self.nref),
+        ok = k32.ReadFile(self.h, self.buf, len(self.buf), ctypes.byref(self.nref),
                           ctypes.byref(self.ov))
         if ok:
             return bytes(self.buf[:self.nref.value])

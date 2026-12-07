@@ -8,7 +8,7 @@
 
 | 维度 | 支持情况 |
 |---|---|
-| 手柄 | 任何走 Switch 模式、发 `0x30` 报文的手柄：北通鲲鹏20、真实 Switch Pro、8BitDo 的 Switch 模式等 |
+| 手柄 | 任何走 Switch 模式、发 `0x30` 报文的手柄：北通鲲鹏20、真实 Switch Pro、8BitDo 的 Switch 模式等；USB 与蓝牙连接都可以（输入报文长度自适应，蓝牙常见 362 字节） |
 | 识别方式 | 自动枚举所有在位 HID，**探测谁在发 0x30**，不依赖白名单 |
 | 轴映射 | 每只手柄的 IMU 朝向可能不同，用 `校准体感.bat` 量一次，写进 `betop_config.json` |
 | 游戏/模拟器 | 任何支持 DSU 的客户端：SavageWind、Cemu、Dolphin 等 |

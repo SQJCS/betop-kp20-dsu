@@ -12,7 +12,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from betop_dsu import find_hid_paths
+from betop_dsu import find_hid_entries
 
 GENERIC_READ = 0x80000000
 GENERIC_WRITE = 0x40000000
@@ -61,20 +61,35 @@ def i16(buf, off):
 
 
 def main():
-    seconds = float(sys.argv[1]) if len(sys.argv) > 1 else 30.0
-    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(
+    argv = sys.argv[1:]
+    ids_filter = None
+    if "--ids" in argv:
+        i = argv.index("--ids")
+        if i + 1 < len(argv):
+            ids_filter = argv[i + 1].upper()
+        argv = argv[:i] + argv[i + 2:]
+    seconds = float(argv[0]) if len(argv) > 0 else 30.0
+    out = argv[1] if len(argv) > 1 else os.path.join(
         os.path.dirname(os.path.abspath(__file__)), "..", "captures",
         time.strftime("imu_%Y%m%d_%H%M%S.csv"))
 
+    entries = find_hid_entries()
+    if ids_filter:
+        entries = [e for e in entries if e[1].upper() == ids_filter]
     h = None
     err = 0
-    for path in find_hid_paths():
+    used = None
+    for path, ids in entries:
         h, err = open_device(path)
         if h:
+            used = ids
             break
     if not h:
-        print(f"OPEN FAILED：没有找到手柄 HID 接口 (err={err})")
+        print(f"OPEN FAILED：没有找到可用的 Switch 手柄 (err={err})")
+        if ids_filter:
+            print(f"（过滤条件: {ids_filter}）")
         return 1
+    print(f"设备: {used}")
 
     ev = k32.CreateEventW(None, True, False, None)
     ov = OVERLAPPED()
