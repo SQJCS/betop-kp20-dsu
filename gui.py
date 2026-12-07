@@ -548,7 +548,11 @@ class App:
         ui["var"].set(f"{value:.{ui.get('decimals', 2)}f}")
 
     def _apply_setting(self, key, value):
-        return self.bridge.set_slot_setting(self.active_slot, key, value)
+        dev = self._active_key()
+        if not dev:
+            self._flash("该槽位没有手柄")
+            return None
+        return self.bridge.set_device_setting(dev, key, value)
 
     def select_slot(self, slot):
         self.active_slot = slot
@@ -557,8 +561,13 @@ class App:
                         fg="#08101c" if i == slot else FG)
         self.refresh_setting_ui()
 
+    def _active_key(self):
+        pad = getattr(self, "_pads_by_slot", {}).get(self.active_slot)
+        return pad.get("key", "") if pad else ""
+
     def refresh_setting_ui(self):
-        conf = self.bridge.slot_conf(self.active_slot)
+        key = self._active_key()
+        conf = self.bridge.device_conf(key) if key else dict(Bridge.DEVICE_DEFAULTS)
         for key, ui in self.setting_ui.items():
             try:
                 focused = self.root.focus_get() is ui["ent"]
@@ -628,13 +637,14 @@ class App:
         if slot not in by_slot:
             self._flash("该槽位没有手柄")
             return
-        cur = self.bridge.slot_alias(slot) or (by_slot[slot].get("product") or "")
+        key = by_slot[slot].get("key", "")
+        cur = self.bridge.device_alias(key) or (by_slot[slot].get("product") or "")
         name = simpledialog.askstring("重命名手柄",
                                       "显示名称（留空恢复默认）：",
                                       initialvalue=cur, parent=self.root)
         if name is None:
             return
-        self.bridge.set_slot_alias(slot, name)
+        self.bridge.set_device_alias(key, name)
         self._flash("已重命名" if name.strip() else "已恢复默认名")
 
     def rename_preset(self):
@@ -676,13 +686,21 @@ class App:
         default = Bridge.SLOT_DEFAULTS.get(key)
         if default is None:
             return
-        self.bridge.set_slot_setting(self.active_slot, key, default)
+        dev = self._active_key()
+        if not dev:
+            self._flash("该槽位没有手柄")
+            return
+        self.bridge.set_device_setting(dev, key, default)
         self.refresh_setting_ui()
         self._flash("已恢复该项默认")
 
     def reset_all(self):
-        for key, default in Bridge.SLOT_DEFAULTS.items():
-            self.bridge.set_slot_setting(self.active_slot, key, default)
+        dev = self._active_key()
+        if not dev:
+            self._flash("该槽位没有手柄")
+            return
+        for key, default in Bridge.DEVICE_DEFAULTS.items():
+            self.bridge.set_device_setting(dev, key, default)
         self.refresh_setting_ui()
         self._flash("已重置全部")
         self._append(f"[系统] 已重置槽位{self.active_slot} 的全部调节项")
@@ -722,6 +740,7 @@ class App:
         else:
             self.state_lbl.configure(text="● 已停止", fg=RED)
         by_slot = {p["slot"]: p for p in (st.get("pads") or [])}
+        self._pads_by_slot = by_slot
         for slot in range(4):
             b = self.slot_buttons[slot]
             mark = "①②③④"[slot]

@@ -22,6 +22,7 @@
 import argparse
 import ctypes
 import ctypes.wintypes as wt
+import hashlib
 import json
 import math
 import os
@@ -81,6 +82,17 @@ def _hid_product_string(handle):
         ok = hid_dll.HidD_GetProductString(handle,
                                            ctypes.cast(buf, ctypes.c_void_p),
                                            ctypes.sizeof(buf))
+    except Exception:
+        return ""
+    return buf.value.strip() if ok else ""
+
+
+def _hid_serial(handle):
+    """读设备序列号（很多 Switch 手柄返回蓝牙 MAC），作为唯一键。"""
+    buf = ctypes.create_unicode_buffer(256)
+    try:
+        ok = hid_dll.HidD_GetSerialNumberString(
+            handle, ctypes.cast(buf, ctypes.c_void_p), ctypes.sizeof(buf))
     except Exception:
         return ""
     return buf.value.strip() if ok else ""
@@ -363,6 +375,8 @@ hid.HidP_GetCaps.argtypes = [ctypes.c_void_p, ctypes.POINTER(HIDP_CAPS)]
 hid.HidP_GetCaps.restype = wt.LONG
 hid.HidD_FreePreparsedData.argtypes = [ctypes.c_void_p]
 hid.HidD_FreePreparsedData.restype = wt.BOOL
+hid.HidD_GetSerialNumberString.argtypes = [wt.HANDLE, wt.LPWSTR, wt.ULONG]
+hid.HidD_GetSerialNumberString.restype = wt.BOOL
 
 
 class HidDevice:
@@ -393,6 +407,7 @@ class HidDevice:
         self.buf = (ctypes.c_ubyte * size)()
         self.nref = wt.DWORD(0)
         self.product = _hid_product_string(self.h)
+        self.serial = _hid_serial(self.h)
 
     def read(self, timeout_ms=200):
         k32.ResetEvent(self.ev)
@@ -501,6 +516,16 @@ def stick8(v12):
     return max(0, min(255, int(round(v12 * 255.0 / 4095.0))))
 
 
+def device_key(ids, dev):
+    """设备唯一键：优先序列号，其次 VID/PID+产品串+路径哈希。"""
+    serial = (getattr(dev, "serial", "") or "").strip()
+    base = f"{ids}|{getattr(dev, 'product', '')}"
+    if serial:
+        return f"{base}|SN:{serial}"
+    h = hashlib.sha1((getattr(dev, "path", "") or "").encode("utf-8")).hexdigest()[:12]
+    return f"{base}|PATH:{h}"
+
+
 class Pad:
     """一只 Switch 手柄，占用一个 DSU 槽位（0~3）。"""
 
@@ -520,6 +545,7 @@ class Pad:
         self.active = True
         self.born = time.perf_counter()
         self.smooth = None
+        self.key = ""
         self.lock = threading.Lock()
 
 
@@ -556,6 +582,10 @@ class Bridge:
         self.aliases_path = (os.path.join(os.path.dirname(cfg_path), "aliases.json")
                              if cfg_path else "")
         self.aliases = read_cfg(self.aliases_path) if self.aliases_path else {}
+        self.devices_path = (os.path.join(os.path.dirname(cfg_path), "devices.json")
+                             if cfg_path else "")
+        self.devices = read_cfg(self.devices_path) if self.devices_path else {}
+        self._migrated = False
         self.slot_gains = read_cfg(self.gains_path) if self.gains_path else {}
 
     # ---------------- 日志 ----------------
@@ -598,6 +628,7 @@ class Bridge:
                 return
             cfg, prof = self.pad_cfg_for(ids, dev.product)
             pad = Pad(slot, path, ids, dev.product)
+            pad.key = device_key(ids, dev)
             pad.dev = dev
             pad.cfg = cfg
             pad.profile_path = prof
@@ -610,7 +641,13 @@ class Bridge:
             pad.thread = threading.Thread(target=self.pad_reader, args=(pad,),
                                           daemon=True)
             pad.thread.start()
-        self.log(f"手柄{slot}: {ids} [{pad.product or '?'}]" +
+            if not self._migrated:
+                self._migrated = True
+                try:
+                    self.migrate_slots()
+                except Exception:
+                    pass
+        self.log(f"手柄{slot}: {pad.product or ids}  key={pad.key}" +
                  (f"  配置: {os.path.basename(prof)}" if prof else "  配置: 通用"))
 
     def drop_pad(self, pad):
@@ -728,22 +765,25 @@ class Bridge:
                 self.log(f"init 0x{pkt[1]:02x} ok={ok} err={err}")
             time.sleep(0.05)
 
-    SLOT_DEFAULTS = {
+    DEVICE_DEFAULTS = {
         "pitch_gain": 1.0, "yaw_gain": 1.0,
         "pitch_up_gain": 1.0, "pitch_down_gain": 1.0,
         "pitch_zero_deg": 0.0, "smooth": 0.0,
     }
-    SLOT_RANGES = {
+    DEVICE_RANGES = {
         "pitch_gain": (0.2, 3.0), "yaw_gain": (0.2, 3.0),
         "pitch_up_gain": (0.2, 3.0), "pitch_down_gain": (0.2, 3.0),
         "pitch_zero_deg": (-90.0, 90.0), "smooth": (0.0, 0.95),
     }
+    # 兼容旧名
+    SLOT_DEFAULTS = DEVICE_DEFAULTS
+    SLOT_RANGES = DEVICE_RANGES
 
-    def slot_conf(self, slot):
-        """某槽位的完整参数（默认值 + 已保存值）。"""
-        cfg = dict(self.SLOT_DEFAULTS)
-        saved = self.slot_gains.get(str(slot)) or {}
-        for k in self.SLOT_DEFAULTS:
+    # ---------------- 设备配置（按设备唯一键，而不是槽位） ----------------
+    def device_conf(self, key):
+        cfg = dict(self.DEVICE_DEFAULTS)
+        saved = ((self.devices.get(key) or {}).get("settings") or {}) if key else {}
+        for k in self.DEVICE_DEFAULTS:
             if k in saved:
                 try:
                     cfg[k] = float(saved[k])
@@ -751,52 +791,76 @@ class Bridge:
                     pass
         return cfg
 
-    def slot_alias(self, slot):
-        return str(self.aliases.get(str(slot), ""))
+    def device_alias(self, key):
+        return str((self.devices.get(key) or {}).get("alias", "")) if key else ""
 
-    def set_slot_alias(self, slot, name):
-        name = (name or "").strip()
-        if name:
-            self.aliases[str(slot)] = name
-        else:
-            self.aliases.pop(str(slot), None)
-        if self.aliases_path:
-            try:
-                with open(self.aliases_path, "w", encoding="utf-8") as f:
-                    json.dump(self.aliases, f, ensure_ascii=False, indent=2)
-                    f.write("\n")
-            except OSError:
-                pass
-        self.log(f"槽位{slot} 名称 = {name or '（默认）'}")
-        return name
-
-    def set_slot_setting(self, slot, key, value):
-        if key not in self.SLOT_RANGES:
-            return None
-        lo, hi = self.SLOT_RANGES[key]
-        try:
-            value = max(lo, min(hi, float(value)))
-        except (TypeError, ValueError):
-            return None
-        value = round(value, 1) if key == "pitch_zero_deg" else round(value, 2)
-        data = dict(self.slot_gains.get(str(slot)) or {})
-        data[key] = value
-        self.slot_gains[str(slot)] = data
-        self._save_slot_gains()
-        self.log(f"槽位{slot} {key} = {value}")
-        return value
-
-    def _save_slot_gains(self):
-        if not self.gains_path:
+    def _save_devices(self):
+        if not self.devices_path:
             return
         try:
-            with open(self.gains_path, "w", encoding="utf-8") as f:
-                json.dump(self.slot_gains, f, ensure_ascii=False, indent=2)
+            with open(self.devices_path, "w", encoding="utf-8") as f:
+                json.dump(self.devices, f, ensure_ascii=False, indent=2)
                 f.write("\n")
         except OSError:
             pass
 
-    # ---------------- 命名方案（presets） ----------------
+    def set_device_setting(self, key, name, value):
+        if not key or name not in self.DEVICE_RANGES:
+            return None
+        lo, hi = self.DEVICE_RANGES[name]
+        try:
+            value = max(lo, min(hi, float(value)))
+        except (TypeError, ValueError):
+            return None
+        value = round(value, 1) if name == "pitch_zero_deg" else round(value, 2)
+        entry = dict(self.devices.get(key) or {})
+        settings = dict(entry.get("settings") or {})
+        settings[name] = value
+        entry["settings"] = settings
+        self.devices[key] = entry
+        self._save_devices()
+        self.log(f"{key} {name} = {value}")
+        return value
+
+    def set_device_alias(self, key, alias):
+        if not key:
+            return ""
+        alias = (alias or "").strip()
+        entry = dict(self.devices.get(key) or {})
+        if alias:
+            entry["alias"] = alias
+        else:
+            entry.pop("alias", None)
+        self.devices[key] = entry
+        self._save_devices()
+        self.log(f"{key} 名称 = {alias or '（默认）'}")
+        return alias
+
+    def connected_keys(self):
+        with self.pads_lock:
+            return [p.key for p in self.pads if getattr(p, "key", "")]
+
+    def migrate_slots(self):
+        """旧的按槽位配置 -> 当前槽位上设备的配置（只做一次）。"""
+        if self.devices_path and os.path.exists(self.devices_path):
+            return
+        with self.pads_lock:
+            pads = list(self.pads)
+        changed = False
+        for pad in pads:
+            key = getattr(pad, "key", "")
+            if not key:
+                continue
+            settings = dict(self.slot_gains.get(str(pad.slot)) or {})
+            alias = str(self.aliases.get(str(pad.slot), ""))
+            if settings or alias:
+                self.devices[key] = {"settings": settings, "alias": alias}
+                changed = True
+                self.log(f"迁移槽位{pad.slot} 配置 -> {key}")
+        if changed:
+            self._save_devices()
+
+    # ---------------- 命名方案（按设备键保存） ----------------
     def presets_dir(self):
         if not self.gains_path:
             return ""
@@ -835,16 +899,19 @@ class Bridge:
         name = (name or "").strip()
         if not d or not name:
             return False
+        keys = self.connected_keys()
+        data = {"devices": {k: {"alias": self.device_alias(k),
+                                "settings": self.device_conf(k)}
+                            for k in keys}}
         try:
             os.makedirs(d, exist_ok=True)
-            data = {"slots": {str(s): self.slot_conf(s) for s in range(4)}}
             with open(os.path.join(d, name + ".json"), "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
                 f.write("\n")
         except OSError:
             return False
         self.set_active_preset(name)
-        self.log(f"已保存方案: {name}")
+        self.log(f"已保存方案: {name}（{len(keys)} 台设备）")
         return True
 
     def load_preset(self, name):
@@ -854,20 +921,46 @@ class Bridge:
         path = os.path.join(d, name + ".json")
         if not os.path.exists(path):
             return False
-        slots = (read_cfg(path) or {}).get("slots") or {}
-        for s in range(4):
-            conf = dict(self.SLOT_DEFAULTS)
-            saved = slots.get(str(s)) or {}
-            for k in self.SLOT_DEFAULTS:
-                if k in saved:
-                    try:
-                        conf[k] = float(saved[k])
-                    except (TypeError, ValueError):
-                        pass
-            self.slot_gains[str(s)] = conf
-        self._save_slot_gains()
+        data = read_cfg(path) or {}
+        devs = data.get("devices")
+        if not devs:
+            # 兼容旧格式（按槽位保存）：映射到当前该槽位上设备的 key
+            slots = data.get("slots") or {}
+            devs = {}
+            with self.pads_lock:
+                pads = list(self.pads)
+            for pad in pads:
+                key = getattr(pad, "key", "")
+                conf = slots.get(str(pad.slot))
+                if key and conf:
+                    devs[key] = {"settings": conf}
+        connected = set(self.connected_keys())
+        applied = 0
+        for key, entry in devs.items():
+            if key not in connected:
+                continue
+            cur = dict(self.devices.get(key) or {})
+            cur["settings"] = dict(entry.get("settings") or {})
+            if entry.get("alias"):
+                cur["alias"] = entry["alias"]
+            self.devices[key] = cur
+            applied += 1
+        self._save_devices()
         self.set_active_preset(name)
-        self.log(f"已加载方案: {name}")
+        self.log(f"已加载方案: {name}（匹配 {applied} 台设备）")
+        return True
+
+    def delete_preset(self, name):
+        d = self.presets_dir()
+        if not d:
+            return False
+        try:
+            os.remove(os.path.join(d, name + ".json"))
+        except OSError:
+            return False
+        if self.active_preset_name() == name:
+            self.set_active_preset("")
+        self.log(f"已删除方案: {name}")
         return True
 
     def rename_preset(self, old, new):
@@ -888,18 +981,6 @@ class Bridge:
         self.log(f"方案已重命名: {old} -> {new}")
         return True
 
-    def delete_preset(self, name):
-        d = self.presets_dir()
-        if not d:
-            return False
-        try:
-            os.remove(os.path.join(d, name + ".json"))
-        except OSError:
-            return False
-        if self.active_preset_name() == name:
-            self.set_active_preset("")
-        self.log(f"已删除方案: {name}")
-        return True
 
     def set_game_gain(self, game, axis, value, lo=0.2, hi=3.0):
         """把某个游戏的增益写进 games/<游戏exe>.json（保留其它键）。"""
@@ -1008,7 +1089,7 @@ class Bridge:
         accel = [accel[i] for i in c["accel_order"]]
         gyro = [gyro[i] for i in c["gyro_order"]]
 
-        sc = self.slot_conf(slot)
+        sc = self.device_conf(getattr(pad, "key", ""))
 
         # 姿势零点（按槽位）：把自然握持的角度当作水平
         zero = float(sc["pitch_zero_deg"])
@@ -1322,14 +1403,15 @@ class Bridge:
                 age = (now - p.last) if p.last else None
             info.append({
                 "slot": p.slot,
+                "key": getattr(p, "key", ""),
                 "ids": p.ids,
                 "product": p.product,
-                "alias": self.slot_alias(p.slot),
+                "alias": self.device_alias(getattr(p, "key", "")),
                 "profile": (os.path.basename(p.profile_path)
                             if p.profile_path else "(通用配置)"),
                 "frames": frames,
                 "age": age,
-                "settings": self.slot_conf(p.slot),
+                "settings": self.device_conf(getattr(p, "key", "")),
             })
         alive = self._thread is not None and self._thread.is_alive()
         games = sorted({v[2] for v in self.clients.values() if v[2]})
