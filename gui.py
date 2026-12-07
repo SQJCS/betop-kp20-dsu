@@ -145,7 +145,11 @@ class IconButton(tk.Canvas):
         outline = ACCENT if hover else "#5f7096"
         fill = "#31415f" if hover else "#232d42"
         color = "#eaf5ff" if hover else "#aab9d6"
-        self.create_oval(1, 1, s - 1, s - 1, fill=fill, outline=outline, width=1)
+        r = 4
+        self.create_polygon(
+            1 + r, 1, s - 1 - r, 1, s - 1, 1 + r, s - 1, s - 1 - r,
+            s - 1 - r, s - 1, 1 + r, s - 1, 1, s - 1 - r, 1, 1 + r,
+            fill=fill, outline=outline, width=1, smooth=False, joinstyle="round")
         self.create_text(s / 2, s / 2 + 1, text=self._text, fill=color,
                          font=self._font)
 
