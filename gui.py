@@ -123,6 +123,7 @@ class App:
 
         self.logq = queue.Queue()
         self.actions = queue.Queue()   # 托盘 → 主线程的动作队列（tkinter 不能跨线程调用）
+        self._closing = False
         self.cfg_path = os.path.join(app_dir(), "betop_config.json")
         self.bridge = Bridge(load_cfg(self.cfg_path), cfg_path=self.cfg_path,
                              port=DSU_PORT)
@@ -168,7 +169,8 @@ class App:
 
         self.vals = {}
         rows = [("device", "设备"), ("product", "产品"), ("profile", "配置"),
-                ("clients", "DSU 客户端"), ("frames", "已读帧数"), ("age", "数据年龄")]
+                ("game", "游戏"), ("clients", "DSU 客户端"), ("frames", "已读帧数"),
+                ("age", "数据年龄")]
         for i, (key, label) in enumerate(rows):
             r, c = 1 + i // 2, (i % 2) * 2
             tk.Label(card, text=label, font=("Segoe UI", 9), fg=MUTED,
@@ -279,6 +281,16 @@ class App:
         self.log.configure(state="disabled")
 
     def _poll(self):
+        if self._closing:
+            return
+        try:
+            self._poll_inner()
+        except tk.TclError:
+            # 窗口已销毁（退出过程中 after 回调仍可能触发）
+            return
+        self.root.after(400, self._poll)
+
+    def _poll_inner(self):
         while True:
             try:
                 self._append(self.logq.get_nowait())
@@ -312,12 +324,15 @@ class App:
             text=names if len(names) <= 46 else names[:45] + "…")
         self.vals["profile"].configure(
             text=prof if len(prof) <= 34 else prof[:33] + "…")
+        games = st.get("games") or []
+        gtext = " / ".join(games) if games else "—"
+        self.vals["game"].configure(
+            text=gtext if len(gtext) <= 46 else gtext[:45] + "…")
         self.vals["clients"].configure(text=str(st["clients"]))
         self.vals["frames"].configure(text=str(st["frames"]))
         age = st["age"]
         self.vals["age"].configure(
             text="—" if age is None else f"{age*1000:.0f} ms")
-        self.root.after(400, self._poll)
 
     # ---------------- 托盘 ----------------
     def _start_tray(self):
@@ -345,6 +360,7 @@ class App:
         threading.Thread(target=self.tray.run, daemon=True).start()
 
     def quit(self):
+        self._closing = True
         logging.info("退出程序")
         try:
             self.bridge.stop()

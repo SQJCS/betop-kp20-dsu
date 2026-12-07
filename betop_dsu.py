@@ -63,6 +63,11 @@ k32.WaitForSingleObject.argtypes = [wt.HANDLE, wt.DWORD]
 k32.WaitForSingleObject.restype = wt.DWORD
 k32.CancelIoEx.argtypes = [wt.HANDLE, ctypes.c_void_p]
 k32.CancelIoEx.restype = wt.BOOL
+k32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+k32.OpenProcess.restype = wt.HANDLE
+k32.QueryFullProcessImageNameW.argtypes = [wt.HANDLE, wt.DWORD, wt.LPWSTR,
+                                           ctypes.POINTER(wt.DWORD)]
+k32.QueryFullProcessImageNameW.restype = wt.BOOL
 
 hid_dll = ctypes.WinDLL("hid", use_last_error=True)
 hid_dll.HidD_GetProductString.argtypes = [wt.HANDLE, ctypes.c_void_p, wt.ULONG]
@@ -85,6 +90,63 @@ def _slug(s, limit=40):
     s = re.sub(r"[^0-9A-Za-z._-]+", "_", (s or "").strip())
     s = re.sub(r"_+", "_", s).strip("_")
     return s[:limit]
+
+
+# ---------------- DSU 客户端进程识别（按 UDP 端口反查） ----------------
+class _UDPROW(ctypes.Structure):
+    _fields_ = [("dwLocalAddr", wt.DWORD), ("dwLocalPort", wt.DWORD),
+                ("dwOwningPid", wt.DWORD)]
+
+
+def udp_port_owners():
+    """返回 {本地UDP端口: PID}；失败时返回空 dict。"""
+    try:
+        iphlp = ctypes.WinDLL("iphlpapi")
+    except OSError:
+        return {}
+    iphlp.GetExtendedUdpTable.argtypes = [ctypes.c_void_p,
+                                          ctypes.POINTER(wt.DWORD), wt.BOOL,
+                                          wt.DWORD, wt.DWORD, wt.DWORD]
+    iphlp.GetExtendedUdpTable.restype = wt.DWORD
+    size = wt.DWORD(0)
+    AF_INET, UDP_TABLE_OWNER_PID = 2, 1
+    iphlp.GetExtendedUdpTable(None, ctypes.byref(size), False, AF_INET,
+                              UDP_TABLE_OWNER_PID, 0)
+    if not size.value:
+        return {}
+    buf = ctypes.create_string_buffer(size.value)
+    if iphlp.GetExtendedUdpTable(buf, ctypes.byref(size), False, AF_INET,
+                                 UDP_TABLE_OWNER_PID, 0) != 0:
+        return {}
+    count = ctypes.cast(buf, ctypes.POINTER(wt.DWORD))[0]
+    base = ctypes.addressof(buf) + ctypes.sizeof(wt.DWORD)
+    rows = ctypes.cast(base, ctypes.POINTER(_UDPROW))
+    out = {}
+    for i in range(count):
+        raw = int(rows[i].dwLocalPort) & 0xFFFF
+        port = ((raw & 0xFF) << 8) | ((raw >> 8) & 0xFF)
+        out[port] = int(rows[i].dwOwningPid)
+    return out
+
+
+def process_name(pid):
+    """PID -> 进程名（不含路径）。"""
+    if not pid:
+        return ""
+    try:
+        hp = k32.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
+        if not hp:
+            return ""
+        try:
+            buf = ctypes.create_unicode_buffer(1024)
+            size = wt.DWORD(1024)
+            if k32.QueryFullProcessImageNameW(hp, 0, buf, ctypes.byref(size)):
+                return os.path.basename(buf.value)
+        finally:
+            k32.CloseHandle(hp)
+    except Exception:
+        pass
+    return ""
 
 
 class OVERLAPPED(ctypes.Structure):
@@ -439,6 +501,9 @@ class Bridge:
         self._manager_thread = None
         self.seen = {}             # path -> (is_switch, last_probe)
         self.do_init = do_init
+        self.game_dir = os.path.join(os.path.dirname(cfg_path), "games") if cfg_path else ""
+        self.games = {}            # 游戏名 -> (cfg, mtime)
+        self.pid_cache = {}        # 客户端端口 -> (游戏名, 时间)
 
     # ---------------- 日志 ----------------
     def log(self, msg):
@@ -604,6 +669,41 @@ class Bridge:
                 self.log(f"init 0x{pkt[1]:02x} ok={ok} err={err}")
             time.sleep(0.05)
 
+    def game_cfg_for(self, name):
+        """按游戏 exe 名加载 games/<名字>.json（带 mtime 缓存）。"""
+        if not name:
+            return {}
+        stem = os.path.splitext(name)[0]
+        path = os.path.join(self.game_dir, stem + ".json") if self.game_dir else ""
+        if not path or not os.path.exists(path):
+            self.games.pop(name, None)
+            return {}
+        try:
+            m = os.path.getmtime(path)
+        except OSError:
+            return {}
+        cached = self.games.get(name)
+        if cached and cached[1] == m:
+            return cached[0]
+        cfg = read_cfg(path)
+        self.games[name] = (cfg, m)
+        self.log(f"游戏配置: {os.path.basename(path)} -> "
+                 f"{json.dumps(cfg, ensure_ascii=False)}")
+        return cfg
+
+    def client_game(self, addr):
+        """按客户端 UDP 端口反查是哪个游戏进程（缓存 10 秒）。"""
+        port = addr[1]
+        now = time.perf_counter()
+        hit = self.pid_cache.get(port)
+        if hit and now - hit[1] < 10.0:
+            return hit[0]
+        owners = udp_port_owners()
+        pid = owners.get(port, 0)
+        name = process_name(pid) if pid else ""
+        self.pid_cache[port] = (name, now)
+        return name
+
     # ---------------- DSU ----------------
     def build_version_reply(self):
         buf = bytearray(16 + 4 + 2)
@@ -631,7 +731,7 @@ class Bridge:
         buf[o + 11] = 0
         return finalize(buf)
 
-    def build_pad(self, slot):
+    def build_pad(self, slot, game_cfg=None):
         pad = self.pad_by_slot(slot)
         if pad is None:
             return None
@@ -664,6 +764,13 @@ class Bridge:
             gyro[0] += dx
             gyro[1] -= dz
             gyro[2] += dy
+
+        # 按游戏覆盖（games/<游戏exe>.json）：不同游戏对轴/方向/增益的期望可能不同
+        if game_cfg:
+            gyro[0] *= float(game_cfg.get("pitch_sign", 1))
+            gyro[1] *= float(game_cfg.get("yaw_sign", 1))
+            gyro[2] *= float(game_cfg.get("roll_sign", 1))
+            gyro[1] *= float(game_cfg.get("yaw_gain", 1.0))
 
         lx = stick8(st["lx"])
         ly = stick8(st["ly"])
@@ -814,14 +921,14 @@ class Bridge:
     def push_clients(self, now):
         if not self.clients:
             return
-        dead = [a for a, (s, t) in self.clients.items() if now - t > 5.0]
+        dead = [a for a, v in self.clients.items() if now - v[1] > 5.0]
         for a in dead:
             del self.clients[a]
-        by_slot = {}
-        for addr, (slot, _t) in self.clients.items():
-            by_slot.setdefault(slot, []).append(addr)
-        for slot, addrs in by_slot.items():
-            pkt = self.build_pad(slot)
+        groups = {}
+        for addr, (slot, _t, game) in self.clients.items():
+            groups.setdefault((slot, game), []).append(addr)
+        for (slot, game), addrs in groups.items():
+            pkt = self.build_pad(slot, self.game_cfg_for(game))
             if pkt is None:
                 continue
             for addr in addrs:
@@ -849,9 +956,11 @@ class Bridge:
         elif msg_type == MSG_PAD:
             slot = data[21] if len(data) >= 22 else 0
             slot = min(max(slot, 0), 3)
-            self.clients[addr] = (slot, time.perf_counter())
-            if self.verbose:
-                self.log(f"订阅体感 <- {addr} slot={slot}")
+            game = self.client_game(addr)
+            prev = self.clients.get(addr)
+            self.clients[addr] = (slot, time.perf_counter(), game)
+            if self.verbose or prev is None or prev[2] != game:
+                self.log(f"订阅体感 <- {addr} slot={slot} 游戏={game or '?'}")
 
     # ---------------- 生命周期 ----------------
     def run(self):
@@ -930,10 +1039,12 @@ class Bridge:
                 "age": age,
             })
         alive = self._thread is not None and self._thread.is_alive()
+        games = sorted({v[2] for v in self.clients.values() if v[2]})
         return {
             "running": bool(alive),
             "port": self.port,
             "pads": info,
+            "games": games,
             "device": f"{len(info)} 个手柄" if info else "",
             "product": " / ".join(p["product"] or "?" for p in info),
             "profile": " / ".join(p["profile"] for p in info),
