@@ -339,6 +339,32 @@ def find_hid_paths():
     return [p for p, _ in find_hid_entries()]
 
 
+class HIDP_CAPS(ctypes.Structure):
+    _fields_ = [
+        ("Usage", wt.USHORT), ("UsagePage", wt.USHORT),
+        ("InputReportByteLength", wt.USHORT),
+        ("OutputReportByteLength", wt.USHORT),
+        ("FeatureReportByteLength", wt.USHORT),
+        ("Reserved", wt.USHORT * 17),
+        ("NumberLinkCollectionNodes", wt.USHORT),
+        ("NumberInputButtonCaps", wt.USHORT), ("NumberInputValueCaps", wt.USHORT),
+        ("NumberInputDataIndices", wt.USHORT),
+        ("NumberOutputButtonCaps", wt.USHORT), ("NumberOutputValueCaps", wt.USHORT),
+        ("NumberOutputDataIndices", wt.USHORT),
+        ("NumberFeatureButtonCaps", wt.USHORT), ("NumberFeatureValueCaps", wt.USHORT),
+        ("NumberFeatureDataIndices", wt.USHORT),
+    ]
+
+
+hid = ctypes.WinDLL("hid")
+hid.HidD_GetPreparsedData.argtypes = [wt.HANDLE, ctypes.POINTER(ctypes.c_void_p)]
+hid.HidD_GetPreparsedData.restype = wt.BOOL
+hid.HidP_GetCaps.argtypes = [ctypes.c_void_p, ctypes.POINTER(HIDP_CAPS)]
+hid.HidP_GetCaps.restype = wt.LONG
+hid.HidD_FreePreparsedData.argtypes = [ctypes.c_void_p]
+hid.HidD_FreePreparsedData.restype = wt.BOOL
+
+
 class HidDevice:
     def __init__(self, path):
         self.path = path
@@ -349,9 +375,22 @@ class HidDevice:
         self.ev = k32.CreateEventW(None, True, False, None)
         self.ov = OVERLAPPED()
         self.ov.hEvent = self.ev
-        # 缓冲区要 >= 设备输入报文长度：USB 手柄常是 64 字节，
-        # 蓝牙 HID（如 Switch 手柄走蓝牙）可以是 362 字节，用小了会报 err=1784。
-        self.buf = (ctypes.c_ubyte * 1024)()
+        # 按设备描述符取输入/输出报文长度：USB 常 64，蓝牙 49 或 362。
+        # 写长度不匹配会直接 err=87（参数错误），所以必须对齐。
+        self.in_len = 0
+        self.out_len = 0
+        try:
+            pp = ctypes.c_void_p()
+            if hid.HidD_GetPreparsedData(self.h, ctypes.byref(pp)):
+                caps = HIDP_CAPS()
+                if hid.HidP_GetCaps(pp, ctypes.byref(caps)) >= 0:
+                    self.in_len = int(caps.InputReportByteLength)
+                    self.out_len = int(caps.OutputReportByteLength)
+                hid.HidD_FreePreparsedData(pp)
+        except Exception:
+            pass
+        size = max(1024, self.in_len)
+        self.buf = (ctypes.c_ubyte * size)()
         self.nref = wt.DWORD(0)
         self.product = _hid_product_string(self.h)
 
@@ -377,8 +416,14 @@ class HidDevice:
 
     def write(self, data):
         n = wt.DWORD(0)
-        buf = (ctypes.c_ubyte * len(data))(*data)
-        ok = k32.WriteFile(self.h, buf, len(data), ctypes.byref(n), None)
+        out = bytes(data)
+        if self.out_len:
+            if len(out) > self.out_len:
+                out = out[:self.out_len]
+            elif len(out) < self.out_len:
+                out = out + b"\x00" * (self.out_len - len(out))
+        buf = (ctypes.c_ubyte * len(out))(*out)
+        ok = k32.WriteFile(self.h, buf, len(out), ctypes.byref(n), None)
         return ok, ctypes.get_last_error()
 
     def close(self):
