@@ -416,7 +416,7 @@ class App:
         btns.pack(fill="x", padx=20, pady=(4, 8))
         self.btn_start = self._button(btns, "启动", self.start, ACCENT)
         self.btn_start.pack(side="left")
-        self.btn_stop = self._button(btns, "停止", self.stop, "#3a4358")
+        self.btn_stop = self._button(btns, "停止", self.stop, "#b91c1c")
         self.btn_stop.pack(side="left", padx=8)
         self._button(btns, "打开配置目录", self.open_dir, "#3a4358").pack(side="left")
         self._button(btns, "隐藏到托盘", self.hide_to_tray, "#3a4358").pack(side="right")
