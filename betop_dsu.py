@@ -396,7 +396,8 @@ def stick8(v12):
 
 class Bridge:
     def __init__(self, cfg, verbose=False, do_init=False, rate=180, cfg_path=None,
-                 port=DSU_PORT, profile_override=None):
+                 port=DSU_PORT, profile_override=None, bind="127.0.0.1"):
+        self.bind = bind
         self.port = port
         self.cfg = cfg
         self.base_path = cfg_path
@@ -408,6 +409,10 @@ class Bridge:
         self.cfg_path = cfg_path
         self.cfg_mtime = self.base_mtime
         self.verbose = verbose
+        self.log_sink = None
+        self.device_ids = ""
+        self.device_product = ""
+        self._thread = None
         self.do_init = do_init
         self.rate = max(20, min(500, rate))
         self.server_id = int.from_bytes(os.urandom(4), "little")
@@ -429,6 +434,8 @@ class Bridge:
             except OSError:
                 continue
             if probe_030(dev, 0.45):
+                self.device_ids = ids
+                self.device_product = dev.product or ""
                 self.log(f"使用设备: {ids}  [{dev.product or '?'}]  {path}")
                 self.select_profile(ids, dev.product)
                 return dev
@@ -465,7 +472,15 @@ class Bridge:
             self.log("配置已热加载: " + json.dumps(cfg, ensure_ascii=False))
 
     def log(self, msg):
-        print(time.strftime("[%H:%M:%S] ") + msg, flush=True)
+        line = time.strftime("[%H:%M:%S] ") + msg
+        sink = self.log_sink
+        if sink:
+            try:
+                sink(line)
+                return
+            except Exception:
+                pass
+        print(line, flush=True)
 
     def send_init(self):
         """参考 yuzu 的 Switch 手柄初始化序列(仅 --init 时使用)。"""
@@ -639,9 +654,9 @@ class Bridge:
             self.sock.ioctl(getattr(socket, "SIO_UDP_CONNRESET", 0x9800000C), False)
         except Exception:
             pass
-        self.sock.bind(("0.0.0.0", self.port))
+        self.sock.bind((self.bind, self.port))
         self.sock.settimeout(0.002)
-        self.log(f"DSU 服务已监听 0.0.0.0:{self.port}")
+        self.log(f"DSU 服务已监听 {self.bind}:{self.port}")
 
         period = 1.0 / self.rate
         next_send = time.perf_counter()
@@ -736,7 +751,62 @@ class Bridge:
         finally:
             self.running = False
             if self.hid:
-                self.hid.close()
+                try:
+                    self.hid.close()
+                except Exception:
+                    pass
+                self.hid = None
+
+    # ---------------- GUI 用的生命周期接口 ----------------
+    def start(self):
+        if self._thread and self._thread.is_alive():
+            return
+        self.running = True
+        self._thread = threading.Thread(target=self._run_guarded, daemon=True)
+        self._thread.start()
+
+    def _run_guarded(self):
+        try:
+            self.run()
+        except Exception as exc:  # 端口占用等
+            self.running = False
+            self.log(f"体感桥异常退出: {exc}")
+
+    def stop(self):
+        self.running = False
+        sock = self.sock
+        if sock is not None:
+            try:
+                sock.close()
+            except Exception:
+                pass
+            self.sock = None
+        hid = self.hid
+        if hid is not None:
+            try:
+                hid.close()
+            except Exception:
+                pass
+            self.hid = None
+        if self._thread is not None:
+            self._thread.join(timeout=3)
+
+    def status(self):
+        with self.lock:
+            frames = self.frames
+            last = self.last_report
+        alive = self._thread is not None and self._thread.is_alive()
+        return {
+            "running": bool(alive),
+            "port": self.port,
+            "device": self.device_ids,
+            "product": self.device_product,
+            "profile": (os.path.basename(self.profile_path)
+                        if self.profile_path else "(通用配置)"),
+            "clients": len(self.clients),
+            "frames": frames,
+            "age": (time.perf_counter() - last) if last else None,
+        }
 
 
 DEFAULT_CFG = {
@@ -809,6 +879,8 @@ def main():
                     help="手动指定设备配置（默认按 VID/PID 自动找 profiles/）")
     ap.add_argument("--rate", type=int, default=180)
     ap.add_argument("--port", type=int, default=DSU_PORT, help="DSU 端口，默认 26760")
+    ap.add_argument("--bind", default="127.0.0.1",
+                    help="监听地址，默认 127.0.0.1（仅本机）；需要局域网时用 0.0.0.0")
     ap.add_argument("--init", action="store_true", help="主动发送手柄初始化序列")
     ap.add_argument("--list", action="store_true", help="列出 HID 设备并标出可用的手柄")
     ap.add_argument("--verbose", action="store_true")
@@ -821,7 +893,7 @@ def main():
     cfg = load_cfg(args.config)
     bridge = Bridge(cfg, verbose=args.verbose, do_init=args.init, rate=args.rate,
                     cfg_path=args.config, port=args.port,
-                    profile_override=args.profile)
+                    profile_override=args.profile, bind=args.bind)
     print("Switch 手柄体感桥 (DSU) — Ctrl+C 退出")
     bridge.run()
 

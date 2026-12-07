@@ -3,6 +3,12 @@ __pycache__/
 *.py[cod]
 *.pyo
 
+# 构建产物
+.venv/
+build/
+dist/
+*.egg-info/
+
 # 运行时产物
 captures/
 *.log

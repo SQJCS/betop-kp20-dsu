@@ -81,6 +81,34 @@ SavageWind 的体感源优先级是 *DSU server takes it first*，会绕过 SDL 
 | `--verbose` | 打印客户端连接与订阅事件 |
 | `--config x.json` | 指定轴映射配置 |
 
+## 图形界面 / EXE
+
+`SwitchBridge.exe` 是带托盘的单文件版本（PyInstaller 打包，约 18 MB）：
+
+- **主窗口**：设备 / 产品 / 配置 / DSU 客户端数 / 已读帧数 / 数据年龄 / 实时日志
+- **托盘菜单**：显示窗口、启动、停止、退出；关闭窗口 = 最小化到托盘
+- **`--autostart`**：启动后直接开桥并隐藏到托盘（适合开机自启）
+- 首次运行会在 exe 旁边生成 `betop_config.json` 和 `profiles/`
+- 只监听 `127.0.0.1:26760`，DSU 数据不出本机
+
+```
+SwitchBridge.exe              # 窗口 + 托盘
+SwitchBridge.exe --autostart  # 后台托盘并自动开桥
+```
+
+> 首次运行时 Windows 可能弹一次防火墙提示。因为只绑定回环地址，选「允许」或「取消」都不影响本机游戏使用。
+
+## 构建
+
+本地一键：
+
+```
+build.bat        # 建 .venv、装依赖、PyInstaller 打包 → dist\SwitchBridge.exe
+```
+
+GitHub Actions（`.github/workflows/build.yml`）：push / PR / 手动触发都会构建 exe 并上传 artifact；
+打 `v*` 标签时会自动创建 Release 并附上 `SwitchBridge.exe`。
+
 ## 配置与设备 profile
 
 启动时按「VID/PID + 产品串」自动加载 profile。命名规则：
@@ -197,14 +225,21 @@ python tools/imu_capture.py 5  # 只读抓 5 秒原始 IMU 到 captures/*.csv
 ## 文件
 
 ```
-betop_dsu.py            体感桥主程序（HID 读取 + DSU 服务端）
-betop_config.json       轴映射配置（热加载）
-启动体感桥.bat           双击运行体感桥
-校准体感.bat             双击运行轴标定（约 30 秒，结果写 calibration.txt）
-calibration.txt         标定结果
-tools/calibrate.py      轴标定脚本（5 个动作，自动量出原始轴）
-tools/imu_capture.py    原始 IMU 抓包（只读）
+betop_dsu.py            体感桥主程序（HID 读取 + DSU 服务端，CLI）
+gui.py                  GUI + 托盘入口（SwitchBridge.exe 的源码）
+betop_config.json       通用轴映射配置（热加载）
+profiles/               按 VID/PID + 产品串的设备标定
+assets/                 图标（icon.ico / icon.png / tray.png）
+build.bat               本地一键打包
+SwitchBridge.spec       PyInstaller 配置
+.github/workflows/      GitHub Actions（自动构建 exe + Release）
+启动体感桥.bat           无界面运行体感桥
+校准体感.bat             运行轴标定（约 30 秒，结果写 calibration.txt）
+calibration.txt         最近一次标定结果
+tools/calibrate.py      轴标定脚本（自动生成设备 profile）
+tools/imu_capture.py    原始 IMU 抓包（只读，支持 --ids）
 tools/dsu_probe.py      DSU 协议自检客户端
+tools/make_icon.py      生成图标资源
 ```
 
 ## 后续可扩展
