@@ -501,7 +501,9 @@ class App:
         self.btn_start.pack(side="left")
         self.btn_stop = self._button(btns, "停止", self.stop, "#b91c1c")
         self.btn_stop.pack(side="left", padx=8)
-        self._button(btns, "打开配置目录", self.open_dir, "#3a4358").pack(side="left")
+        data_btn = self._button(btns, "数据目录", self.open_dir, "#3a4358")
+        data_btn.pack(side="left")
+        Tooltip(data_btn, "普通用户无需打开。\n用于备份配置，或反馈问题时查看 switchbridge.log。")
         self._button(btns, "隐藏到托盘", self.hide_to_tray, "#3a4358").pack(side="right")
 
         opts = tk.Frame(self.root, bg=BG)
