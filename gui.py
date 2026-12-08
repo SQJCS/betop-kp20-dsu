@@ -492,7 +492,7 @@ class App:
                         highlightthickness=1, highlightbackground="#5a6f8a",
                         padx=10, pady=3, cursor="hand2", command=self.start_axis_calib)
         ax1.pack(side="left")
-        Tooltip(ax1, "按提示做三个方向的动作，自动推算手柄轴向")
+        Tooltip(ax1, "按提示做六个动作，自动推算手柄轴向并补偿侧倾")
         ax2 = tk.Button(axrow, text="重置轴向", font=("Segoe UI", 9),
                         bg="#3a4358", fg=FG, activebackground="#4a566e",
                         activeforeground=FG, relief="solid", bd=1,
