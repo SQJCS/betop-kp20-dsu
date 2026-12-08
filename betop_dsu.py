@@ -1209,30 +1209,39 @@ class Bridge:
 
     @staticmethod
     def _solve_axis_directed(seg1, seg2):
-        """用“抬头”“左转”两个单方向动作定轴：X=pitch，Z=yaw，Y 由右手系推出。"""
-        def mean_w(seg):
+        """用“抬头”“左转”两个方向动作定轴：X=pitch，Z=yaw，Y 右手系推出。"""
+        def axis_of(seg):
             vals = [r for r in seg if len(r) >= 7]
             if len(vals) < 30:
                 return None
-            return [sum(r[4 + i] for r in vals) / len(vals) for i in range(3)]
+            rms = []
+            for i in range(3):
+                vals_i = [r[4 + i] for r in vals]
+                rms.append((sum(v * v for v in vals_i) / len(vals_i)) ** 0.5)
+            dom = max(range(3), key=lambda i: rms[i])
+            if rms[dom] < 80.0:
+                return None
+            col = [r[4 + dom] for r in vals]
+            skew = sum(v * v * v for v in col)
+            if abs(skew) < 1e-6:
+                peak = max(col, key=abs)
+                sign = 1.0 if peak > 0 else -1.0
+            else:
+                sign = 1.0 if skew > 0 else -1.0
+            return dom, sign
 
-        w1 = mean_w(seg1)
-        w2 = mean_w(seg2)
-        if not w1 or not w2:
+        a1 = axis_of(seg1)
+        a2 = axis_of(seg2)
+        if not a1 or not a2:
             return None
-        a1 = max(range(3), key=lambda i: abs(w1[i]))
-        a2 = max(range(3), key=lambda i: abs(w2[i]))
-        if a1 == a2:
-            return None
-        v1 = abs(w1[a1])
-        v2 = abs(w2[a2])
-        # 只要求主轴明显、幅度足够；真实动作会带一点其他轴，不再强制比例
-        if v1 < 50.0 or v2 < 50.0:
+        i1, s1 = a1
+        i2, s2 = a2
+        if i1 == i2:
             return None
         X = [0.0, 0.0, 0.0]
-        X[a1] = 1.0 if w1[a1] > 0 else -1.0
+        X[i1] = s1
         Z = [0.0, 0.0, 0.0]
-        Z[a2] = 1.0 if w2[a2] > 0 else -1.0
+        Z[i2] = s2
         Y = [Z[1] * X[2] - Z[2] * X[1],
              Z[2] * X[0] - Z[0] * X[2],
              Z[0] * X[1] - Z[1] * X[0]]
