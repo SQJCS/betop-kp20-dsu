@@ -20,7 +20,7 @@
 2. 同时按住 **LB + B + Home** 开机；
 3. 等待与接收器连接；
 4. 呼吸灯闪烁几次后变成**黄色**，表示模式已开启；
-5. `python betop_dsu.py --list` 能看到 `★ Switch 体感可用`。
+5. 打开 SwitchBridge，日志里出现「手柄1: BTP-KP20D」即连接成功。
 
 **USB 有线**
 
@@ -54,7 +54,7 @@
 |---|---|
 | 手柄 | 任何走 Switch 模式、发 `0x30` 报文的手柄：北通鲲鹏20、真实 Switch Pro、8BitDo 的 Switch 模式等；USB 与蓝牙连接都可以（输入报文长度自适应，蓝牙常见 362 字节） |
 | 识别方式 | 自动枚举所有在位 HID，**探测谁在发 0x30**，不依赖白名单 |
-| 轴映射 | 每只手柄的 IMU 朝向可能不同，用 `校准体感.bat` 量一次，写进 `betop_config.json` |
+| 轴映射 | 每只手柄的 IMU 朝向可能不同；北通已内置，其他手柄可用界面上的「自动校验量程」测量 |
 | 游戏/模拟器 | 任何支持 DSU 的客户端：[SavageWind](https://github.com/Revivedx/SavageWindRecomp)、Cemu、Dolphin 等 |
 | 不支持 | 只认 XInput 的普通 PC 游戏（需要另做 ViGEm 虚拟手柄）；Yuzu/Ryujinx 不消费 DSU |
 
@@ -197,7 +197,7 @@ dist\SwitchBridge\SwitchBridge.exe --autostart  # 后台托盘并自动开桥
 profiles/VID_057E_PID_2009__BTP-KP20D_NS_DONGLE.json   # 鲲鹏20（已验证）
 ```
 
-第一段是 VID/PID，`__` 后面是 USB 产品串（空格等换成下划线，可用 `--list` 查看）。
+第一段是 VID/PID，`__` 后面是 USB 产品串（空格等换成下划线）。
 
 加载顺序（后面的覆盖前面的）：
 
@@ -209,22 +209,8 @@ profiles/VID_057E_PID_2009__BTP-KP20D_NS_DONGLE.json   # 鲲鹏20（已验证）
 只按 VID/PID 会让它们共用同一份标定；带产品串后各自一套，互不干扰。
 
 - 没有专用 profile 时，桥会打印「没有该设备的专用配置」，并只用 `betop_config.json`；
-- 换新手柄：跑一次 `校准体感.bat`，它会**自动算出映射并写出**对应的
-  `profiles/VID_xxxx_PID_yyyy__产品串.json`；
-- 也可以用 `--profile xxx.json` 手动指定，方便测试不同映射。
-
-### 给新设备加 profile（自动流程）
-
-1. 手柄切到 **Pro 模式** 并连上电脑；
-2. `python betop_dsu.py --list` —— 确认能看到 `★ Switch 体感可用`；
-3. 双击 **`校准体感.bat`**，按提示做 5 个动作（约 30 秒）；
-4. 脚本自动生成 `profiles/VID_xxxx_PID_yyyy__产品串.json`；
-5. 重启体感桥，日志出现 `设备配置: ...` 即表示生效；
-6. 进游戏验证，若某个方向反了，把 profile 里对应的 `sign` 取反即可。
-
-> 标定脚本用的是几何关系：**俯仰 = 绕左右轴、偏航 = 绕竖直轴、横滚 = 第三轴**，
-> 再套用已验证的符号规则 `(+N, -U, +F)`。这套规则已在鲲鹏20 上验算，
-> 与手工调出来的配置完全一致。
+- 换新手柄：用界面上的「自动校验量程」测一次量程；
+- 轴映射可参考 `profiles/` 里现有文件，或把新生成的 profile 放进该目录。
 
 ### 为什么有的手柄要校准，有的不用？
 
@@ -275,8 +261,8 @@ DSU 的 `(pitch, yaw, roll)` / `(accel X, Y, Z)`。等价于：
 - `*_order` / `*_sign`：轴序与符号，一般不用动。
 - `invert_stick_y`：摇杆 Y 轴方向（DSU 约定 Y 向上为正）。
 
-> ⚠️ 上面这套数值是**针对本机这只鲲鹏20（KP20D 接收器）标定的**。换手柄请重跑
-> `校准体感.bat`，按 `calibration.txt` 的结论改 `*_order` / `*_sign`。
+> ⚠️ 上面这套数值是**针对鲲鹏20（KP20D）标定的**。换手柄请用「自动校验量程」重新测量，
+> 必要时再按实际体验微调。
 
 **配置改完 5 秒内自动热加载**，不用重启桥，也不用退出游戏。
 
@@ -306,7 +292,7 @@ DSU 的 `(pitch, yaw, roll)` / `(accel X, Y, Z)`。等价于：
 |---|---|
 | 游戏 Motion source 显示 none | 桥没起来 / 端口被占：看桥窗口是否打印 `DSU 服务已监听` |
 | 日志出现 `[dsu] disconnected: motion timeout` | 桥被关闭或崩溃，重启 `启动体感桥.bat` |
-| 有体感但方向反了 | 改该设备 profile 里对应的 `sign`（找不到就用 `--profile` 指定） |
+| 有体感但方向反了 | 改对应 `profiles/` 文件里相关轴的 `sign`，重启桥生效 |
 | 有体感但太灵敏/太迟钝 | 游戏内 Options > Controls 的 Motion sensitivity |
 | 想确认手柄原始数据 | `python tools/imu_capture.py 5`，转动时 gyro 峰值应明显 > 0 |
 | 杀毒软件拦截/删除 exe | PyInstaller 产物的常见误报。把 `SwitchBridge` 整个目录加入信任区；或直接从源码运行 `python gui.py` |
