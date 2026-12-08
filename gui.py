@@ -698,6 +698,12 @@ class App:
                   activeforeground=FG, relief="solid", bd=1,
                   padx=12, pady=4, cursor="hand2",
                   command=dlg.destroy).pack(side="left", padx=(8, 0))
+        dlg.update_idletasks()
+        _w = dlg.winfo_reqwidth()
+        _h = dlg.winfo_reqheight()
+        _x = self.root.winfo_rootx() + (self.root.winfo_width() - _w) // 2
+        _y = self.root.winfo_rooty() + (self.root.winfo_height() - _h) // 2
+        dlg.geometry("+%d+%d" % (max(0, _x), max(0, _y)))
         dlg.grab_set()
         self.root.wait_window(dlg)
         return result["choice"], remember_var.get()
