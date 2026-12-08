@@ -436,50 +436,24 @@ class App:
             ("smooth", "平滑", 0.0, 0.95, 0.05, 2),
             ("gyro_dps", "陀螺量程 °/s", 0.0, 4000.0, 100.0, 0),
         ]
-        axrow = tk.Frame(card, bg=CARD)
-        axrow.grid(row=3, column=0, columnspan=3, sticky="w",
-                   padx=(14, 6), pady=(0, 4))
-        ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
-                        bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
-                        activeforeground="#ffffff", relief="solid", bd=1,
-                        highlightthickness=1, highlightbackground="#5a6f8a",
-                        padx=10, pady=3, cursor="hand2", command=self.start_axis_calib)
-        ax1.pack(side="left")
-        Tooltip(ax1, "按提示做三个方向的动作，自动推算手柄轴向")
-        ax2 = tk.Button(axrow, text="重置轴向", font=("Segoe UI", 9),
-                        bg="#3a4358", fg=FG, activebackground="#4a566e",
-                        activeforeground=FG, relief="solid", bd=1,
-                        highlightthickness=1, highlightbackground="#5a6f8a",
-                        padx=8, pady=3, cursor="hand2", command=self.reset_axis)
-        ax2.pack(side="left", padx=(6, 0))
-        Tooltip(ax2, "清除自动标定的轴向，回到内置配置")
-        badge = self._info_badge(
-            axrow,
-            "「自动标定轴向」：按提示做抬头/侧倾/转身三个动作，自动推算手柄的轴向。\n"
-            "「重置轴向」：清除标定结果，恢复内置配置。\n"
-            "手柄方向正常时不需要动这两项。")
-        badge.pack(side="left", padx=(8, 0))
-        tk.Label(axrow, text="能用就不调节", font=("Segoe UI", 9, "bold"),
-                 fg="#f5c542", bg=CARD).pack(side="left", padx=(6, 0))
-
         for i, (key, label, lo, hi, step, dec) in enumerate(specs):
             lf = tk.Frame(card, bg=CARD)
-            lf.grid(row=4 + i, column=0, sticky="w", padx=(14, 6), pady=2)
+            lf.grid(row=3 + i, column=0, sticky="w", padx=(14, 6), pady=2)
             tk.Label(lf, text=label, font=("Segoe UI", 9), fg=MUTED,
                      bg=CARD).pack(side="left")
             if key in tips:
                 badge = self._info_badge(lf, tips[key])
                 badge.pack(side="left", padx=(6, 0))
             self.setting_ui[key] = self._gain_cell(
-                card, 4 + i, 1, lambda v, k=key: self._apply_setting(k, v),
+                card, 3 + i, 1, lambda v, k=key: self._apply_setting(k, v),
                 slider_width=230, minv=lo, maxv=hi, step=step,
                 entry_width=5, initial=0.0, decimals=dec)
             IconButton(card, "↺", lambda k=key: self.reset_setting(k),
                        tip="恢复这一项的默认值").grid(
-                           row=4 + i, column=2, sticky="w", padx=(10, 0), pady=2)
+                           row=3 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
         rbrow = tk.Frame(card, bg=CARD)
-        rbrow.grid(row=11, column=0, columnspan=2, sticky="w",
+        rbrow.grid(row=10, column=0, columnspan=2, sticky="w",
                    padx=14, pady=(10, 2))
         b1 = tk.Button(rbrow, text="⟲  重置当前槽位", font=("Segoe UI", 9, "bold"),
                        bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
@@ -502,10 +476,37 @@ class App:
                  fg="#f5c542", bg=CARD).pack(side="left", padx=(6, 0))
         Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
 
-        prow = 12
+        prow = 11
         pframe = tk.Frame(card, bg=CARD)
         pframe.grid(row=prow, column=0, columnspan=4, sticky="w",
                     padx=(14, 6), pady=(8, 2))
+        axrow = tk.Frame(card, bg=CARD)
+        axrow.grid(row=prow + 1, column=0, columnspan=4, sticky="w",
+                   padx=(14, 6), pady=(2, 8))
+        ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
+                        bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
+                        activeforeground="#ffffff", relief="solid", bd=1,
+                        highlightthickness=1, highlightbackground="#5a6f8a",
+                        padx=10, pady=3, cursor="hand2", command=self.start_axis_calib)
+        ax1.pack(side="left")
+        Tooltip(ax1, "按提示做三个方向的动作，自动推算手柄轴向")
+        ax2 = tk.Button(axrow, text="重置轴向", font=("Segoe UI", 9),
+                        bg="#3a4358", fg=FG, activebackground="#4a566e",
+                        activeforeground=FG, relief="solid", bd=1,
+                        highlightthickness=1, highlightbackground="#5a6f8a",
+                        padx=8, pady=3, cursor="hand2", command=self.reset_axis)
+        ax2.pack(side="left", padx=(6, 0))
+        Tooltip(ax2, "清除自动标定的轴向，回到内置配置")
+        badge = self._info_badge(
+            axrow,
+            "「自动标定轴向」：按提示做抬头/侧倾/转身三个动作，自动推算手柄的轴向。\n"
+            "「重置轴向」：清除标定结果，恢复内置配置。\n"
+            "手柄方向正常时不需要动这两项。")
+        badge.pack(side="left", padx=(8, 0))
+        tk.Label(axrow, text="能用就不调节", font=("Segoe UI", 9, "bold"),
+                 fg="#f5c542", bg=CARD).pack(side="left", padx=(6, 0))
+        tk.Label(axrow, text="（不会存进方案，而是存为设备通用设置）",
+                 font=("Segoe UI", 8), fg=MUTED, bg=CARD).pack(side="left", padx=(4, 0))
         tk.Label(pframe, text="方案：", font=("Segoe UI", 9), fg=MUTED,
                  bg=CARD).pack(side="left", padx=(0, 3))
         self.preset_var = tk.StringVar(value="")
