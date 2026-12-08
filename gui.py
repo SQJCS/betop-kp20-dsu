@@ -466,7 +466,11 @@ class App:
         acard = tk.Frame(self.root, bg=CARD)
         acard.pack(fill="x", padx=20, pady=(0, 8))
         axrow = tk.Frame(acard, bg=CARD)
-        axrow.grid(row=0, column=0, columnspan=3, sticky="w", padx=14, pady=(10, 4))
+        tk.Label(acard, text="以下选项仅在体感的运动有问题时调节，如果使用正常请不要乱动，否则反而会有问题。",
+                 font=("Segoe UI", 9, "bold"), fg="#f5c542", bg=CARD,
+                 anchor="w", justify="left", wraplength=720).grid(
+                     row=0, column=0, columnspan=3, sticky="w", padx=14, pady=(10, 2))
+        axrow.grid(row=1, column=0, columnspan=3, sticky="w", padx=14, pady=(2, 4))
         ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
                         bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
                         activeforeground="#ffffff", relief="solid", bd=1,
@@ -487,25 +491,23 @@ class App:
             "「重置轴向」：清除标定结果，恢复内置配置。\n"
             "手柄方向正常时不需要动这两项。")
         badge.pack(side="left", padx=(8, 0))
-        tk.Label(axrow, text="体感方向错乱时使用，能用就不调节",
-                 font=("Segoe UI", 9, "bold"), fg="#f5c542", bg=CARD).pack(side="left", padx=(8, 0))
         for i, (key, label, lo, hi, step, dec) in enumerate([
                 ("lean_comp", "侧倾补偿", -0.5, 0.5, 0.01, 3),
                 ("yaw_comp", "左右补偿", -0.5, 0.5, 0.01, 3)]):
             lf = tk.Frame(acard, bg=CARD)
-            lf.grid(row=1 + i, column=0, sticky="w", padx=(14, 6), pady=2)
+            lf.grid(row=2 + i, column=0, sticky="w", padx=(14, 6), pady=2)
             tk.Label(lf, text=label, font=("Segoe UI", 9), fg=MUTED,
                      bg=CARD).pack(side="left")
             self.setting_ui[key] = self._gain_cell(
-                acard, 1 + i, 1, lambda v, k=key: self._apply_setting(k, v),
+                acard, 2 + i, 1, lambda v, k=key: self._apply_setting(k, v),
                 slider_width=230, minv=lo, maxv=hi, step=step,
                 entry_width=5, initial=0.0, decimals=dec)
             IconButton(acard, "↺", lambda k=key: self.reset_setting(k),
                        tip="恢复这一项的默认值").grid(
-                           row=1 + i, column=2, sticky="w", padx=(10, 0), pady=2)
+                           row=2 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
         self.calib_row = tk.Frame(acard, bg=CARD)
-        self.calib_row.grid(row=3, column=0, columnspan=3, sticky="w",
+        self.calib_row.grid(row=4, column=0, columnspan=3, sticky="w",
                             padx=14, pady=(8, 2))
         self.calib_btn = tk.Button(self.calib_row, text="🎯  自动校验量程",
                                    font=("Segoe UI", 9, "bold"),
@@ -515,20 +517,18 @@ class App:
                                    padx=10, pady=2, cursor="hand2",
                                    command=self.start_gyro_calib)
         self.calib_btn.pack(side="left")
-        tk.Label(self.calib_row, text="能用就不调节", font=("Segoe UI", 9, "bold"),
-                 fg="#f5c542", bg=CARD).pack(side="left", padx=(6, 0))
         Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
         lf = tk.Frame(acard, bg=CARD)
-        lf.grid(row=4, column=0, sticky="w", padx=(14, 6), pady=2)
+        lf.grid(row=5, column=0, sticky="w", padx=(14, 6), pady=2)
         tk.Label(lf, text="陀螺量程 °/s", font=("Segoe UI", 9), fg=MUTED,
                  bg=CARD).pack(side="left")
         self.setting_ui["gyro_dps"] = self._gain_cell(
-            acard, 4, 1, lambda v: self._apply_setting("gyro_dps", v),
+            acard, 5, 1, lambda v: self._apply_setting("gyro_dps", v),
             slider_width=230, minv=0.0, maxv=4000.0, step=100.0,
             entry_width=5, initial=0.0, decimals=0)
         IconButton(acard, "↺", lambda: self.reset_setting("gyro_dps"),
                    tip="恢复这一项的默认值").grid(
-                       row=4, column=2, sticky="w", padx=(10, 0), pady=2)
+                       row=5, column=2, sticky="w", padx=(10, 0), pady=2)
 
         prow = 13
         pcard = tk.Frame(self.root, bg=CARD)
