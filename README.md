@@ -136,19 +136,31 @@ SavageWind 的体感源优先级是 *DSU server takes it first*，会绕过 SDL 
 
 ## 使用
 
-1. 手柄切到 **Pro 模式** 并连上电脑（接收器插好）。
-2. 先确认能识别：`python betop_dsu.py --list`（标 `★ Switch 体感可用` 的才是）。
-3. 双击 **`启动体感桥.bat`**（或 `python betop_dsu.py`）。
-4. 启动游戏，体感来源选 DSU（SavageWind：F1 → 操作 → 体感来源）。
+**普通用户（下载 Release）**
+
+1. 从 Release 下载 `SwitchBridge-win64.zip`，解压到任意目录（不要只拿 exe，`_internal` 要一起）；
+2. 手柄切到 **Pro 模式** 并连上电脑（接收器插好，或 USB 有线）；
+3. 双击 **`SwitchBridge.exe`**，点「启动」；
+4. 启动游戏，体感来源选 **DSU**（SavageWind：`F1 → 操作 → 体感来源`）；
 5. 拉弓、望远镜、体感解谜时倾斜手柄即可。
 
-命令行参数：
+> 不需要安装 Python，也不需要 `.bat`。首次运行会在 `%LOCALAPPDATA%\SwitchBridge` 生成配置与日志。
+
+**从源码运行（开发者）**
+
+```
+python betop_dsu.py
+```
+
+或双击 `启动体感桥.bat`。
+
+### 命令行参数（开发者）
 
 | 参数 | 说明 |
 |---|---|
 | `--list` | 列出当前在位 HID，标出哪些能当 Switch 手柄用 |
 | `--port 26760` | DSU 端口，默认 26760（同时跑多个实例时改） |
-| `--rate 180` | 每秒向游戏发送的数据包数，默认 180（手柄原始 60Hz×3） |
+| `--rate 180` | 每秒向游戏发送的数据包数，默认 180 |
 | `--init` | 主动发送 Switch 手柄初始化序列（游戏没开、单独跑桥时用） |
 | `--verbose` | 打印客户端连接与订阅事件 |
 | `--config x.json` | 指定轴映射配置 |
