@@ -402,9 +402,9 @@ class App:
         card.grid_columnconfigure(1, minsize=300)
         card.grid_columnconfigure(2, minsize=40)
         card.pack(fill="x", padx=20, pady=8)
-        devrow = tk.Frame(card, bg=CARD)
-        devrow.grid(row=0, column=0, columnspan=4, sticky="w",
-                    padx=(14, 6), pady=(2, 4))
+        devrow = tk.Frame(topcard, bg=CARD)
+        devrow.grid(row=2, column=0, columnspan=4, sticky="w",
+                    padx=12, pady=(0, 10))
         self.slot_device = tk.Label(devrow, text="（空槽位）",
                                     font=("Segoe UI", 13, "bold"),
                                     fg=DEVICE_FG, bg=CARD, anchor="w")
@@ -445,7 +445,7 @@ class App:
         ]
         for i, (key, label, lo, hi, step, dec) in enumerate(specs):
             lf = tk.Frame(card, bg=CARD)
-            lf.grid(row=1 + i, column=0, sticky="w", padx=(14, 6), pady=2)
+            lf.grid(row=0 + i, column=0, sticky="w", padx=(14, 6), pady=2)
             lf.configure(width=140, height=22)
             lf.grid_propagate(False)
             lf.pack_propagate(False)
@@ -455,15 +455,15 @@ class App:
                 badge = self._info_badge(lf, tips[key])
                 badge.pack(side="left", padx=(6, 0))
             self.setting_ui[key] = self._gain_cell(
-                card, 1 + i, 1, lambda v, k=key: self._apply_setting(k, v),
+                card, 0 + i, 1, lambda v, k=key: self._apply_setting(k, v),
                 slider_width=230, minv=lo, maxv=hi, step=step,
                 entry_width=5, initial=0.0, decimals=dec)
             IconButton(card, "↺", lambda k=key: self.reset_setting(k),
                        tip="恢复这一项的默认值").grid(
-                           row=1 + i, column=2, sticky="w", padx=(10, 0), pady=2)
+                           row=0 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
         rbrow = tk.Frame(card, bg=CARD)
-        rbrow.grid(row=7, column=0, columnspan=2, sticky="w",
+        rbrow.grid(row=6, column=0, columnspan=2, sticky="w",
                    padx=14, pady=(10, 2))
         b1 = tk.Button(rbrow, text="⟲  重置当前槽位滑动条参数", font=("Segoe UI", 9, "bold"),
                        bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
@@ -477,8 +477,8 @@ class App:
         tk.Label(card, text="以下选项仅在体感的运动有问题时调节，如果使用正常请不要乱动，否则反而会有问题。",
                  font=("Segoe UI", 9, "bold"), fg="#f5c542", bg=CARD,
                  anchor="w", justify="left", wraplength=720).grid(
-                     row=8, column=0, columnspan=3, sticky="w", padx=14, pady=(10, 2))
-        axrow.grid(row=9, column=0, columnspan=3, sticky="w", padx=14, pady=(2, 4))
+                     row=7, column=0, columnspan=3, sticky="w", padx=14, pady=(10, 2))
+        axrow.grid(row=8, column=0, columnspan=3, sticky="w", padx=14, pady=(2, 4))
         ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
                         bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
                         activeforeground="#ffffff", relief="solid", bd=1,
@@ -503,7 +503,7 @@ class App:
                 ("lean_comp", "侧倾补偿", -0.5, 0.5, 0.01, 3),
                 ("yaw_comp", "左右补偿", -0.5, 0.5, 0.01, 3)]):
             lf = tk.Frame(card, bg=CARD)
-            lf.grid(row=10 + i, column=0, sticky="w", padx=(14, 6), pady=2)
+            lf.grid(row=9 + i, column=0, sticky="w", padx=(14, 6), pady=2)
             lf.configure(width=140, height=22)
             lf.grid_propagate(False)
             lf.pack_propagate(False)
@@ -520,10 +520,10 @@ class App:
                 entry_width=5, initial=0.0, decimals=dec)
             IconButton(card, "↺", lambda k=key: self.reset_setting(k),
                        tip="恢复这一项的默认值").grid(
-                           row=10 + i, column=2, sticky="w", padx=(10, 0), pady=2)
+                           row=9 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
         self.calib_row = tk.Frame(card, bg=CARD)
-        self.calib_row.grid(row=12, column=0, columnspan=3, sticky="w",
+        self.calib_row.grid(row=11, column=0, columnspan=3, sticky="w",
                             padx=14, pady=(8, 2))
         self.calib_btn = tk.Button(self.calib_row, text="🎯  自动校验量程",
                                    font=("Segoe UI", 9, "bold"),
@@ -536,7 +536,7 @@ class App:
         self._info_badge(self.calib_row, "按提示做三步测量，自动估算陀螺量程；只在转动异常时使用。").pack(side="left", padx=(6, 0))
         Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
         lf = tk.Frame(card, bg=CARD)
-        lf.grid(row=13, column=0, sticky="w", padx=(14, 6), pady=2)
+        lf.grid(row=12, column=0, sticky="w", padx=(14, 6), pady=2)
         lf.configure(width=140, height=22)
         lf.grid_propagate(False)
         lf.pack_propagate(False)
@@ -544,12 +544,12 @@ class App:
                  bg=CARD).pack(side="left")
         self._info_badge(lf, "陀螺仪换算比例，填错会让转动失真；北通用 1000，一般手柄 2000。").pack(side="left", padx=(5, 0))
         self.setting_ui["gyro_dps"] = self._gain_cell(
-            card, 13, 1, lambda v: self._apply_setting("gyro_dps", v),
+            card, 12, 1, lambda v: self._apply_setting("gyro_dps", v),
             slider_width=230, minv=0.0, maxv=4000.0, step=100.0,
             entry_width=5, initial=0.0, decimals=0)
         IconButton(card, "↺", lambda: self.reset_setting("gyro_dps"),
                    tip="恢复这一项的默认值").grid(
-                       row=13, column=2, sticky="w", padx=(10, 0), pady=2)
+                       row=12, column=2, sticky="w", padx=(10, 0), pady=2)
 
         prow = 13
         pcard = tk.Frame(self.root, bg=CARD)
