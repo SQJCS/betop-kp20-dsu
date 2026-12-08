@@ -1627,7 +1627,8 @@ class Bridge:
             # 自动标定结果：直接把原始轴映射到 Switch/ DSU 轴
             araw = [ax * SW_ACCEL_G, ay * SW_ACCEL_G, az * SW_ACCEL_G]
             graw = [gx * dps, gy * dps, gz * dps]
-            accel = [sum(matrix[i][j] * araw[j] for j in range(3)) for i in range(3)]
+            # 加速度计测的是“向上的支撑力”，游戏需要重力方向 -> 取负
+            accel = [-sum(matrix[i][j] * araw[j] for j in range(3)) for i in range(3)]
             gyro = [sum(matrix[i][j] * graw[j] for j in range(3)) for i in range(3)]
             accel = [accel[0], accel[2], -accel[1]]   # Switch -> DSU
         else:
