@@ -529,7 +529,7 @@ class App:
         lf.grid(row=5, column=0, sticky="w", padx=(14, 6), pady=2)
         tk.Label(lf, text="陀螺量程 °/s", font=("Segoe UI", 9), fg=MUTED,
                  bg=CARD).pack(side="left")
-        self._info_badge(lf, tips["gyro_dps"]).pack(side="left", padx=(5, 0))
+        self._info_badge(lf, "陀螺仪换算比例，填错会让转动失真；北通用 1000，一般手柄 2000。").pack(side="left", padx=(5, 0))
         self.setting_ui["gyro_dps"] = self._gain_cell(
             acard, 5, 1, lambda v: self._apply_setting("gyro_dps", v),
             slider_width=230, minv=0.0, maxv=4000.0, step=100.0,
