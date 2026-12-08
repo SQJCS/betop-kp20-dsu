@@ -417,7 +417,7 @@ class App:
         self.setting_ui = {}
         tips = {
             "pitch_gain": "整体的上下灵敏度（陀螺 pitch 轴）。",
-            "yaw_gain": "沿竖直方向 Z 轴左右旋转的灵敏度（陀螺仪 yaw 轴）。",
+            "yaw_gain": "围绕竖直方向【Z 轴】左右旋转的灵敏度（陀螺仪yaw轴）",
             "pitch_up_gain": "只影响向上抬的灵敏度。",
             "pitch_down_gain": "只影响向下压的灵敏度。",
             "pitch_zero_deg": "把当前握持角度当作水平。游戏若用重力判断上下，"
