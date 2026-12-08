@@ -436,24 +436,42 @@ class App:
             ("smooth", "平滑", 0.0, 0.95, 0.05, 2),
             ("gyro_dps", "陀螺量程 °/s", 0.0, 4000.0, 100.0, 0),
         ]
+        axrow = tk.Frame(card, bg=CARD)
+        axrow.grid(row=3, column=0, columnspan=3, sticky="w",
+                   padx=(14, 6), pady=(0, 4))
+        ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
+                        bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
+                        activeforeground="#ffffff", relief="solid", bd=1,
+                        highlightthickness=1, highlightbackground="#5a6f8a",
+                        padx=10, pady=3, cursor="hand2", command=self.start_axis_calib)
+        ax1.pack(side="left")
+        Tooltip(ax1, "按提示做三个方向的动作，自动推算手柄轴向")
+        ax2 = tk.Button(axrow, text="重置轴向", font=("Segoe UI", 9),
+                        bg="#3a4358", fg=FG, activebackground="#4a566e",
+                        activeforeground=FG, relief="solid", bd=1,
+                        highlightthickness=1, highlightbackground="#5a6f8a",
+                        padx=8, pady=3, cursor="hand2", command=self.reset_axis)
+        ax2.pack(side="left", padx=(6, 0))
+        Tooltip(ax2, "清除自动标定的轴向，回到内置配置")
+
         for i, (key, label, lo, hi, step, dec) in enumerate(specs):
             lf = tk.Frame(card, bg=CARD)
-            lf.grid(row=3 + i, column=0, sticky="w", padx=(14, 6), pady=2)
+            lf.grid(row=4 + i, column=0, sticky="w", padx=(14, 6), pady=2)
             tk.Label(lf, text=label, font=("Segoe UI", 9), fg=MUTED,
                      bg=CARD).pack(side="left")
             if key in tips:
                 badge = self._info_badge(lf, tips[key])
                 badge.pack(side="left", padx=(6, 0))
             self.setting_ui[key] = self._gain_cell(
-                card, 3 + i, 1, lambda v, k=key: self._apply_setting(k, v),
+                card, 4 + i, 1, lambda v, k=key: self._apply_setting(k, v),
                 slider_width=230, minv=lo, maxv=hi, step=step,
                 entry_width=5, initial=0.0, decimals=dec)
             IconButton(card, "↺", lambda k=key: self.reset_setting(k),
                        tip="恢复这一项的默认值").grid(
-                           row=3 + i, column=2, sticky="w", padx=(10, 0), pady=2)
+                           row=4 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
         rbrow = tk.Frame(card, bg=CARD)
-        rbrow.grid(row=10, column=0, columnspan=2, sticky="w",
+        rbrow.grid(row=11, column=0, columnspan=2, sticky="w",
                    padx=14, pady=(10, 2))
         b1 = tk.Button(rbrow, text="⟲  重置当前槽位", font=("Segoe UI", 9, "bold"),
                        bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
@@ -462,20 +480,6 @@ class App:
                        padx=14, pady=3, cursor="hand2", command=self.reset_all)
         b1.pack(side="left")
         Tooltip(b1, "把当前槽位这台手柄的参数恢复默认")
-        ax1 = tk.Button(rbrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
-                        bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
-                        activeforeground="#ffffff", relief="solid", bd=1,
-                        highlightthickness=1, highlightbackground="#5a6f8a",
-                        padx=10, pady=3, cursor="hand2", command=self.start_axis_calib)
-        ax1.pack(side="left", padx=(8, 0))
-        Tooltip(ax1, "按提示做三个方向的动作，自动推算手柄轴向")
-        ax2 = tk.Button(rbrow, text="重置轴向", font=("Segoe UI", 9),
-                        bg="#3a4358", fg=FG, activebackground="#4a566e",
-                        activeforeground=FG, relief="solid", bd=1,
-                        highlightthickness=1, highlightbackground="#5a6f8a",
-                        padx=8, pady=3, cursor="hand2", command=self.reset_axis)
-        ax2.pack(side="left", padx=(6, 0))
-        Tooltip(ax2, "清除自动标定的轴向，回到内置配置")
         self.calib_btn = tk.Button(card, text="🎯  自动校验量程",
                                    font=("Segoe UI", 9, "bold"),
                                    bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
@@ -483,10 +487,10 @@ class App:
                                    highlightthickness=1, highlightbackground="#5a6f8a",
                                    padx=10, pady=2, cursor="hand2",
                                    command=self.start_gyro_calib)
-        self.calib_btn.grid(row=9, column=3, sticky="w", padx=(8, 0))
+        self.calib_btn.grid(row=10, column=3, sticky="w", padx=(8, 0))
         Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
 
-        prow = 11
+        prow = 12
         pframe = tk.Frame(card, bg=CARD)
         pframe.grid(row=prow, column=0, columnspan=4, sticky="w",
                     padx=(14, 6), pady=(8, 2))
