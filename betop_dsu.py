@@ -905,13 +905,13 @@ class Bridge:
         "pitch_gain": 1.0, "yaw_gain": 1.0,
         "pitch_up_gain": 1.0, "pitch_down_gain": 1.0,
         "pitch_zero_deg": 0.0, "smooth": 0.0,
-        "gyro_dps": 0.0,
+        "gyro_dps": 0.0, "lean_comp": 0.0,
     }
     DEVICE_RANGES = {
         "pitch_gain": (0.2, 3.0), "yaw_gain": (0.2, 3.0),
         "pitch_up_gain": (0.2, 3.0), "pitch_down_gain": (0.2, 3.0),
         "pitch_zero_deg": (-90.0, 90.0), "smooth": (0.0, 0.95),
-        "gyro_dps": (0.0, 4000.0),
+        "gyro_dps": (0.0, 4000.0), "lean_comp": (-0.5, 0.5),
     }
     # 兼容旧名
     SLOT_DEFAULTS = DEVICE_DEFAULTS
@@ -1390,6 +1390,41 @@ class Bridge:
                     break
         return True
 
+    def finish_lean_calib(self, key, done=None):
+        """用一段纯侧倾动作估算 roll 漏到 yaw 的比例并保存。"""
+        c = self.calibrations.pop(key, None)
+        segs = (c or {}).get("segments") or []
+        k = None
+        if segs and segs[0]:
+            vals = [r for r in segs[0] if len(r) >= 7]
+            if len(vals) >= 20:
+                mean = [sum(r[4 + i] for r in vals) / len(vals) for i in range(3)]
+                entry = dict(self.devices.get(key) or {})
+                order = entry.get("axis_order")
+                sign = entry.get("axis_sign")
+                if not order:
+                    with self.pads_lock:
+                        for pad in self.pads:
+                            if getattr(pad, "key", "") == key:
+                                order = getattr(pad, "axis_order", None)
+                                sign = getattr(pad, "axis_sign", None)
+                                if not order:
+                                    order = pad.cfg.get("gyro_order")
+                                    sign = pad.cfg.get("gyro_sign")
+                                break
+                if order and sign:
+                    out = [sign[i] * mean[i] for i in range(3)]
+                    out = [out[order[i]] for i in range(3)]
+                    if abs(out[2]) > 1e-3:
+                        k = max(-0.5, min(0.5, out[1] / out[2]))
+        if k is not None:
+            self.set_device_setting(key, "lean_comp", round(k, 3), save=False)
+        if done:
+            try:
+                done(k)
+            except Exception:
+                pass
+
     def set_device_alias(self, key, alias):
         if not key:
             return ""
@@ -1783,6 +1818,10 @@ class Bridge:
         yaw_idx = 1
         gyro[yaw_idx] *= float(c.get("yaw_gain", 1.0))
         gyro[0] *= float(c.get("pitch_gain", 1.0))
+
+        lc = float(sc.get("lean_comp", 0.0))
+        if lc:
+            gyro[1] -= lc * gyro[2]
 
         lean = float(c.get("lean_gain", 0.0))
         if lean:

@@ -506,6 +506,13 @@ class App:
                         padx=8, pady=3, cursor="hand2", command=self.invert_yaw)
         ax3.pack(side="left", padx=(6, 0))
         Tooltip(ax3, "标定后如果左右/侧倾方向反了，点这里翻转")
+        ax4 = tk.Button(axrow, text="侧倾补偿", font=("Segoe UI", 9),
+                        bg="#3a4358", fg=FG, activebackground="#4a566e",
+                        activeforeground=FG, relief="solid", bd=1,
+                        highlightthickness=1, highlightbackground="#5a6f8a",
+                        padx=8, pady=3, cursor="hand2", command=self.start_lean_calib)
+        ax4.pack(side="left", padx=(6, 0))
+        Tooltip(ax4, "侧倾时镜头会轻微左右转，点这里测量并补偿")
         badge = self._info_badge(
             axrow,
             "「自动标定轴向」：按提示做抬头/侧倾/转身三个动作，自动推算手柄的轴向。\n"
@@ -1208,6 +1215,67 @@ class App:
             self._flash("已反转左右")
         else:
             self._flash("没有可反转的轴向", "#f59e0b")
+
+    def start_lean_calib(self):
+        dev = self._active_key()
+        if not dev:
+            self._flash("该槽位没有手柄", "#f59e0b")
+            return
+        ok = messagebox.askokcancel(
+            "侧倾补偿",
+            "接下来 8 秒，请反复向左 / 右侧倾：\n\n"
+            "不要转身，也不要抬头 / 低头，慢而稳。\n\n"
+            "请跟着下面的日志输出栏的蓝色文字操作。",
+            parent=self.root)
+        if not ok:
+            return
+        self._calib_token = getattr(self, "_calib_token", 0) + 1
+        self._calib_run_token = self._calib_token
+        self.bridge.start_gyro_calib(dev)
+        self._calib_dev = dev
+        self._append_orange("[补偿] 请只做左右侧倾（不要转身 / 抬头）")
+        self._append_orange("[补偿] 准备：", end="")
+        self._lean_wait(5)
+
+    def _lean_wait(self, n):
+        if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
+            return
+        if n > 0:
+            self._append_orange(" %d" % n, end="")
+            self.root.after(1000, lambda: self._lean_wait(n - 1))
+        else:
+            self._append_orange("", end="\n")
+            self._append_orange("[补偿] 开始：", end="")
+            self.bridge.calib_capture(self._calib_dev, 8.0)
+            self._lean_count(8)
+
+    def _lean_count(self, n):
+        if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
+            return
+        if n > 0:
+            self._append_orange(" %d" % n, end="")
+            self.root.after(1000, lambda: self._lean_count(n - 1))
+        else:
+            self._append_orange("", end="\n")
+            self.bridge.finish_lean_calib(self._calib_dev, self._on_lean_done)
+
+    def _on_lean_done(self, k):
+        def finish():
+            if k is None:
+                self._append_orange("[补偿] 失败：没有测到明显的侧倾，未修改")
+                self._flash("侧倾补偿失败", "#f59e0b")
+            else:
+                self._mark_preset_dirty()
+                self._refresh_axis_label()
+                self._append_orange("[补偿] 已应用，侧倾补偿系数 %.2f" % k)
+                self._flash("侧倾补偿完成")
+        try:
+            self.after(0, finish)
+        except Exception:
+            finish()
+
+    def _refresh_axis_label(self):
+        pass
 
     def reset_axis(self):
         dev = self._active_key()
