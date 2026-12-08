@@ -1181,9 +1181,9 @@ class Bridge:
             res = self._solve_axis_matrix(c["rows"])
         except Exception:
             res = None
-        dps_out = None
+        ok = False
         if res:
-            matrix, dps = res
+            matrix, _dps = res          # 只取轴向，不改量程
             matrix = [[float(v) for v in row] for row in matrix]
             entry = dict(self.devices.get(key) or {})
             entry["axis_matrix"] = matrix
@@ -1194,12 +1194,10 @@ class Bridge:
                     if getattr(pad, "key", "") == key:
                         pad.axis_matrix = matrix
                         break
-            if dps and 300.0 < dps < 4000.0:
-                self.set_device_setting(key, "gyro_dps", round(dps / 50.0) * 50)
-                dps_out = round(dps / 50.0) * 50
+            ok = True
         if done:
             try:
-                done(dps_out)
+                done(ok)
             except Exception:
                 pass
 

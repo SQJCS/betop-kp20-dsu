@@ -1137,10 +1137,10 @@ class App:
             self._append_orange("", end="\n")
             self._axis_step(idx + 1)
 
-    def _on_axis_done(self, dps):
+    def _on_axis_done(self, ok):
         def finish():
-            if dps:
-                self._append_orange("[标定] 轴向已应用，同时量程更新为 %d °/s。若方向不对，点「重置轴向」。" % dps)
+            if ok:
+                self._append_orange("[标定] 轴向已应用（量程保持不变）。若方向不对，点「重置轴向」。")
                 self._flash("轴向标定完成")
             else:
                 self._append_orange("[标定] 失败：动作幅度不足或数据质量不够，未修改")
