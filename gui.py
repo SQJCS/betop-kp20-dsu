@@ -459,8 +459,8 @@ class App:
             "「重置轴向」：清除标定结果，恢复内置配置。\n"
             "手柄方向正常时不需要动这两项。")
         badge.pack(side="left", padx=(8, 0))
-        tk.Label(axrow, text="能用就不调节", font=("Segoe UI", 8),
-                 fg=MUTED, bg=CARD).pack(side="left", padx=(6, 0))
+        tk.Label(axrow, text="能用就不调节", font=("Segoe UI", 9, "bold"),
+                 fg=RED, bg=CARD).pack(side="left", padx=(6, 0))
 
         for i, (key, label, lo, hi, step, dec) in enumerate(specs):
             lf = tk.Frame(card, bg=CARD)
@@ -488,14 +488,18 @@ class App:
                        padx=14, pady=3, cursor="hand2", command=self.reset_all)
         b1.pack(side="left")
         Tooltip(b1, "把当前槽位这台手柄的参数恢复默认")
-        self.calib_btn = tk.Button(card, text="🎯  自动校验量程",
+        self.calib_row = tk.Frame(card, bg=CARD)
+        self.calib_row.grid(row=10, column=3, sticky="w", padx=(8, 0))
+        self.calib_btn = tk.Button(self.calib_row, text="🎯  自动校验量程",
                                    font=("Segoe UI", 9, "bold"),
                                    bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
                                    activeforeground="#ffffff", relief="solid", bd=1,
                                    highlightthickness=1, highlightbackground="#5a6f8a",
                                    padx=10, pady=2, cursor="hand2",
                                    command=self.start_gyro_calib)
-        self.calib_btn.grid(row=10, column=3, sticky="w", padx=(8, 0))
+        self.calib_btn.pack(side="left")
+        tk.Label(self.calib_row, text="能用就不调节", font=("Segoe UI", 9, "bold"),
+                 fg=RED, bg=CARD).pack(side="left", padx=(6, 0))
         Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
 
         prow = 12
