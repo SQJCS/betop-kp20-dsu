@@ -1,10 +1,27 @@
 {
-  "gyro_sign": [1, 1, -1],
-  "gyro_order": [0, 2, 1],
-  "accel_sign": [-1, 1, -1],
-  "accel_order": [0, 2, 1],
+  "gyro_sign": [
+    1,
+    1,
+    -1
+  ],
+  "gyro_order": [
+    0,
+    2,
+    1
+  ],
+  "accel_sign": [
+    -1,
+    1,
+    -1
+  ],
+  "accel_order": [
+    0,
+    2,
+    1
+  ],
   "yaw_gain": 1.0,
   "lean_gain": 0.0,
   "invert_stick_y": true,
-  "mac": "000000000000"
+  "mac": "000000000000",
+  "gyro_dps": 1000.0
 }

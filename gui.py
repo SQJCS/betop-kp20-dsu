@@ -408,6 +408,8 @@ class App:
                                 "范围 -90~90 度。",
             "smooth": "陀螺仪低通滤波：数值越大越稳，但延迟越大。"
                        "北通这类噪声偏大的手柄可以试 0.4~0.6。",
+            "gyro_dps": "陀螺仪满量程（°/s）。0 = 跟随 profile 配置。"
+                         "北通实测约 1000，默认 2000 会转过量、导致回正。",
         }
         specs = [
             ("pitch_gain", "上下 X 灵敏度", 0.2, 3.0, 0.05, 2),
@@ -416,6 +418,7 @@ class App:
             ("pitch_down_gain", "下↓ 灵敏度", 0.2, 3.0, 0.05, 2),
             ("pitch_zero_deg", "姿势零点", -90.0, 90.0, 1.0, 0),
             ("smooth", "平滑", 0.0, 0.95, 0.05, 2),
+            ("gyro_dps", "陀螺量程 0=跟随", 0.0, 4000.0, 100.0, 0),
         ]
         for i, (key, label, lo, hi, step, dec) in enumerate(specs):
             lf = tk.Frame(card, bg=CARD)
@@ -434,7 +437,7 @@ class App:
                            row=3 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
         rbrow = tk.Frame(card, bg=CARD)
-        rbrow.grid(row=9, column=0, columnspan=2, sticky="w",
+        rbrow.grid(row=10, column=0, columnspan=2, sticky="w",
                    padx=14, pady=(10, 2))
         b1 = tk.Button(rbrow, text="⟲  重置当前槽位", font=("Segoe UI", 9, "bold"),
                        bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
@@ -451,7 +454,7 @@ class App:
         b2.pack(side="left", padx=(8, 0))
         Tooltip(b2, "把所有已连接手柄的 6 项参数恢复默认")
 
-        prow = 10
+        prow = 11
         pframe = tk.Frame(card, bg=CARD)
         pframe.grid(row=prow, column=0, columnspan=4, sticky="w",
                     padx=(14, 6), pady=(8, 2))

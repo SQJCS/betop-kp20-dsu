@@ -480,7 +480,7 @@ class HidDevice:
 # Switch 0x30 报文解码
 # --------------------------------------------------------------------------
 SW_ACCEL_G = 1.0 / 4096.0          # 4096 LSB ≈ 1 g
-SW_GYRO_DPS = 2000.0 / 32767.0     # ±2000 °/s
+SW_GYRO_DPS = 2000.0 / 32767.0     # 默认 ±2000 °/s；per-profile 用 gyro_dps 覆盖
 
 
 def decode(report):
@@ -887,11 +887,13 @@ class Bridge:
         "pitch_gain": 1.0, "yaw_gain": 1.0,
         "pitch_up_gain": 1.0, "pitch_down_gain": 1.0,
         "pitch_zero_deg": 0.0, "smooth": 0.0,
+        "gyro_dps": 0.0,
     }
     DEVICE_RANGES = {
         "pitch_gain": (0.2, 3.0), "yaw_gain": (0.2, 3.0),
         "pitch_up_gain": (0.2, 3.0), "pitch_down_gain": (0.2, 3.0),
         "pitch_zero_deg": (-90.0, 90.0), "smooth": (0.0, 0.95),
+        "gyro_dps": (0.0, 4000.0),
     }
     # 兼容旧名
     SLOT_DEFAULTS = DEVICE_DEFAULTS
@@ -1305,9 +1307,14 @@ class Bridge:
         if st is None:
             return None
         c = pad.cfg
+        sc = self.device_conf(getattr(pad, "key", ""))
         ax, ay, az, gx, gy, gz = st["imu"][0]
         accel = [ax * SW_ACCEL_G, ay * SW_ACCEL_G, az * SW_ACCEL_G]
-        gyro = [gx * SW_GYRO_DPS, gy * SW_GYRO_DPS, gz * SW_GYRO_DPS]
+        dps_setting = float(sc.get("gyro_dps", 0.0))
+        if dps_setting <= 0:
+            dps_setting = float(c.get("gyro_dps", 2000.0))
+        dps = dps_setting / 32767.0
+        gyro = [gx * dps, gy * dps, gz * dps]
         accel = [accel[i] * c["accel_sign"][i] for i in range(3)]
         gyro = [gyro[i] * c["gyro_sign"][i] for i in range(3)]
         accel = [accel[i] for i in c["accel_order"]]
@@ -1332,8 +1339,6 @@ class Bridge:
             bias = pad.bias
         if bias is not None:
             gyro = [gyro[i] - bias[i] for i in range(3)]
-
-        sc = self.device_conf(getattr(pad, "key", ""))
 
         # 姿势零点：加速度和陀螺仪必须一起旋转，否则两个参考系不一致
         zero = float(sc["pitch_zero_deg"])
