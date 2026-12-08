@@ -1429,7 +1429,8 @@ class Bridge:
             self.log("没有连接的手柄，方案未保存")
             return False
         data = {"devices": {k: {"alias": self.device_alias(k),
-                                "settings": self.device_conf(k)}
+                                "settings": self.device_conf(k),
+                                "axis_matrix": (self.devices.get(k) or {}).get("axis_matrix")}
                             for k in keys}}
         try:
             os.makedirs(d, exist_ok=True)
@@ -1471,10 +1472,17 @@ class Bridge:
             cur["settings"] = dict(entry.get("settings") or {})
             if entry.get("alias"):
                 cur["alias"] = entry["alias"]
+            if entry.get("axis_matrix"):
+                cur["axis_matrix"] = entry["axis_matrix"]
             self.devices[key] = cur
             applied += 1
         if applied:
             self._save_devices()
+            with self.pads_lock:
+                for pad in self.pads:
+                    entry = devs.get(getattr(pad, "key", "")) or {}
+                    if entry.get("axis_matrix"):
+                        pad.axis_matrix = entry["axis_matrix"]
         self.set_active_preset(name)
         self.log(f"已加载方案: {name}（匹配 {applied} 台设备）")
         return True
