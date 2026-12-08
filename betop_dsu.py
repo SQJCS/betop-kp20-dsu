@@ -588,6 +588,28 @@ def device_container_id(path):
     return _guid_str(_GUID.from_buffer_copy(bytes(buf)))
 
 
+_CID_RE = re.compile(r"CID:\{([0-9A-Fa-f-]{20,})\}")
+_SN_RE = re.compile(r"SN:([0-9A-Za-z]{6,})")
+_PATH_KEY_RE = re.compile(r"PATH:([0-9A-Za-z]{6,})")
+_HID_PATH_RE = re.compile(r"\\\\\?\\hid#[^\s|]+", re.IGNORECASE)
+_ABS_PATH_RE = re.compile(r"[A-Za-z]:\\[^\s\"'<>|]+")
+
+
+def _short_hash(value):
+    return hashlib.sha1(value.encode("utf-8", "ignore")).hexdigest()[:6]
+
+
+def mask_sensitive(text):
+    """把设备唯一标识与本机绝对路径替换成短哈希/占位符，供日志使用。"""
+    text = str(text)
+    text = _CID_RE.sub(lambda m: "CID:{#%s}" % _short_hash(m.group(1)), text)
+    text = _SN_RE.sub(lambda m: "SN:#%s" % _short_hash(m.group(1)), text)
+    text = _PATH_KEY_RE.sub(lambda m: "PATH:#%s" % _short_hash(m.group(1)), text)
+    text = _HID_PATH_RE.sub("<hid-path>", text)
+    text = _ABS_PATH_RE.sub("<path>", text)
+    return text
+
+
 def device_key(ids, dev):
     """设备唯一键：优先序列号；没有序列号时用路径哈希兜底。
 
@@ -685,7 +707,7 @@ class Bridge:
 
     # ---------------- 日志 ----------------
     def log(self, msg):
-        line = time.strftime("[%H:%M:%S] ") + msg
+        line = time.strftime("[%H:%M:%S] ") + mask_sensitive(msg)
         sink = self.log_sink
         if sink:
             try:

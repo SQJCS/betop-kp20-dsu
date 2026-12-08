@@ -19,7 +19,7 @@ from tkinter import messagebox, scrolledtext, simpledialog, ttk
 
 from PIL import Image, ImageTk
 
-from betop_dsu import Bridge, DSU_PORT, load_cfg
+from betop_dsu import Bridge, DSU_PORT, load_cfg, mask_sensitive
 
 APP_NAME = "SwitchBridge"
 APP_VER = "0.8.0"
@@ -92,6 +92,13 @@ class SafeRotatingFileHandler(logging.handlers.RotatingFileHandler):
                 pass
 
 
+class ScrubbingFormatter(logging.Formatter):
+    """写日志前抹掉设备 ID 与本机路径。"""
+
+    def format(self, record):
+        return mask_sensitive(super().format(record))
+
+
 def setup_logging():
     try:
         if os.path.getsize(log_path()) > 8_000_000:
@@ -100,7 +107,7 @@ def setup_logging():
         pass
     handler = SafeRotatingFileHandler(
         log_path(), maxBytes=1_000_000, backupCount=3, encoding="utf-8")
-    handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
+    handler.setFormatter(ScrubbingFormatter("%(asctime)s [%(levelname)s] %(message)s"))
     root = logging.getLogger()
     root.setLevel(logging.INFO)
     root.addHandler(handler)
@@ -787,6 +794,7 @@ class App:
             self._flash("没有手柄")
 
     def _append(self, line):
+        line = mask_sensitive(line)
         self.log.configure(state="normal")
         self.log.insert("end", line + "\n")
         try:
