@@ -5,7 +5,7 @@
 > 如果你不接受 AI 生成的代码，请忽略此项目。
 
 把 **Switch 模式手柄**自带的陀螺仪/加速度计，通过 **DSU（Cemuhook）协议**
-提供给游戏和模拟器。已在 **北通鲲鹏20（绝尘白）+ SavageWind Recomp 0.7.0-beta.1**
+提供给游戏和模拟器。已在 **北通鲲鹏20（绝尘白）+ [SavageWind Recomp 0.7.0-beta.1](https://github.com/Revivedx/SavageWindRecomp/releases/tag/v0.7.0-beta.1)**
 上完整验证，同时适用于其他会发 Switch `0x30` 报文的手柄，以及其他支持 DSU 的客户端。
 
 ## 支持范围
@@ -15,7 +15,7 @@
 | 手柄 | 任何走 Switch 模式、发 `0x30` 报文的手柄：北通鲲鹏20、真实 Switch Pro、8BitDo 的 Switch 模式等；USB 与蓝牙连接都可以（输入报文长度自适应，蓝牙常见 362 字节） |
 | 识别方式 | 自动枚举所有在位 HID，**探测谁在发 0x30**，不依赖白名单 |
 | 轴映射 | 每只手柄的 IMU 朝向可能不同，用 `校准体感.bat` 量一次，写进 `betop_config.json` |
-| 游戏/模拟器 | 任何支持 DSU 的客户端：SavageWind、Cemu、Dolphin 等 |
+| 游戏/模拟器 | 任何支持 DSU 的客户端：[SavageWind](https://github.com/Revivedx/SavageWindRecomp)、Cemu、Dolphin 等 |
 | 不支持 | 只认 XInput 的普通 PC 游戏（需要另做 ViGEm 虚拟手柄）；Yuzu/Ryujinx 不消费 DSU |
 
 > SavageWind 只是**已验证的用例之一**。桥本身不知道游戏是什么，只负责
@@ -65,7 +65,7 @@
 
 | 设备 | 连接方式 | VID:PID | 状态 |
 |---|---|---|---|
-| 北通鲲鹏20（绝尘白） | NS 模式接收器（`BTP-KP20D NS DONGLE`） | `057E:2009` | ✅ 完整验证：SavageWind 0.7.0-beta.1 下左右 / 上下 / 灵敏度均正常 |
+| 北通鲲鹏20（绝尘白） | NS 模式接收器（`BTP-KP20D NS DONGLE`） | `057E:2009` | ✅ 完整验证：[SavageWind 0.7.0-beta.1](https://github.com/Revivedx/SavageWindRecomp/releases/tag/v0.7.0-beta.1) 下左右 / 上下 / 灵敏度均正常 |
 | 莱仕达（蓝牙，`Wireless Gamepad`） | 蓝牙 HID | `057E:2009` | ✅ SDL 直接可用（无需本桥）；桥也能喂它 |
 
 对比两只手柄的实测差异，能解释为什么只有克隆接收器需要桥：
