@@ -4,7 +4,9 @@
 > **本项目代码全部由 AI 编写**，只做过基本功能测试，**没有经过完整的代码审计或安全审计**。
 > 如果你不接受 AI 生成的代码，请忽略此项目。
 
-把 **Switch 模式手柄**自带的陀螺仪/加速度计，通过 **DSU（Cemuhook）协议**提供给游戏和模拟器。已在 **北通鲲鹏20（绝尘白）+ [SavageWind Recomp 0.7.0-beta.1](https://github.com/Revivedx/SavageWindRecomp)**上完整验证，同时适用于其他会发 Switch `0x30` 报文的手柄，以及其他支持 DSU 的客户端。
+把 **Switch 模式手柄**自带的陀螺仪/加速度计，通过 **DSU（Cemuhook）协议**提供给游戏和模拟器。
+
+已在 **北通鲲鹏20（绝尘白）+ [SavageWind Recomp 0.7.0-beta.1](https://github.com/Revivedx/SavageWindRecomp)**上完整验证，同时适用于其他会发 Switch `0x30` 报文的手柄，以及其他支持 DSU 的客户端。
 
 
 
