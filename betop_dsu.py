@@ -914,13 +914,13 @@ class Bridge:
         "pitch_gain": 1.0, "yaw_gain": 1.0,
         "pitch_up_gain": 1.0, "pitch_down_gain": 1.0,
         "pitch_zero_deg": 0.0, "smooth": 0.0,
-        "gyro_dps": 0.0, "lean_comp": 0.0,
+        "gyro_dps": 0.0, "lean_comp": 0.0, "yaw_comp": 0.0,
     }
     DEVICE_RANGES = {
         "pitch_gain": (0.2, 3.0), "yaw_gain": (0.2, 3.0),
         "pitch_up_gain": (0.2, 3.0), "pitch_down_gain": (0.2, 3.0),
         "pitch_zero_deg": (-90.0, 90.0), "smooth": (0.0, 0.95),
-        "gyro_dps": (0.0, 4000.0), "lean_comp": (-0.5, 0.5),
+        "gyro_dps": (0.0, 4000.0), "lean_comp": (-0.5, 0.5), "yaw_comp": (-0.5, 0.5),
     }
     # 兼容旧名
     SLOT_DEFAULTS = DEVICE_DEFAULTS
@@ -1265,6 +1265,23 @@ class Bridge:
                             gain *= float(self.device_conf(key).get("yaw_gain", 1.0))
                             self.set_device_setting(key, "lean_comp", round(k * gain, 3), save=False)
                             self.log("[标定] 侧倾补偿 %.3f" % (k * gain))
+                    # 第 2 段（左转）估算 yaw 漏到 pitch
+                    vals2 = [r for r in c["segments"][1] if len(r) >= 7]
+                    if len(vals2) >= 20:
+                        mean2 = [sum(r[4 + i] for r in vals2) / len(vals2) for i in range(3)]
+                        o2 = [sign[i] * mean2[i] for i in range(3)]
+                        o2 = [o2[order[i]] for i in range(3)]
+                        if abs(o2[1]) > 1e-3:
+                            k2 = max(-0.5, min(0.5, o2[0] / o2[1]))
+                            gain2 = 1.0
+                            with self.pads_lock:
+                                for pad in self.pads:
+                                    if getattr(pad, "key", "") == key:
+                                        gain2 = float(pad.cfg.get("pitch_gain", 1.0))
+                                        break
+                            gain2 *= float(self.device_conf(key).get("pitch_gain", 1.0))
+                            self.set_device_setting(key, "yaw_comp", round(k2 * gain2, 3), save=False)
+                            self.log("[标定] 左右补偿 %.3f" % (k2 * gain2))
             except Exception:
                 pass
         if done:
@@ -1875,6 +1892,9 @@ class Bridge:
         lc = float(sc.get("lean_comp", 0.0))
         if lc:
             gyro[1] -= lc * gyro[2]
+        yc = float(sc.get("yaw_comp", 0.0))
+        if yc:
+            gyro[0] -= yc * gyro[1]
 
         lean = float(c.get("lean_gain", 0.0))
         if lean:
