@@ -23,5 +23,5 @@
   "lean_gain": 0.0,
   "invert_stick_y": true,
   "mac": "000000000000",
-  "gyro_dps": 1000.0
+  "gyro_dps": 2000.0
 }

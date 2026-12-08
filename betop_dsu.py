@@ -958,6 +958,16 @@ class Bridge:
             except OSError:
                 pass
 
+    def effective_gyro_dps(self, key):
+        val = float(((self.devices.get(key) or {}).get("settings") or {}).get("gyro_dps") or 0.0)
+        if val > 0:
+            return val
+        with self.pads_lock:
+            for pad in self.pads:
+                if getattr(pad, "key", "") == key:
+                    return float(pad.cfg.get("gyro_dps", 2000.0))
+        return 2000.0
+
     def set_device_setting(self, key, name, value):
         if not key or name not in self.DEVICE_RANGES:
             return None
@@ -973,7 +983,6 @@ class Bridge:
         entry["settings"] = settings
         self.devices[key] = entry
         self._save_devices()
-        self.log(f"{key} {name} = {value}")
         return value
 
     def reset_all_devices(self):
@@ -989,27 +998,30 @@ class Bridge:
         return keys
 
     # ---------------------------------------------------------------- 自动量程校验
-    def start_gyro_calib(self, key, seconds=15.0, done=None):
-        """开始采集原始 IMU，用于自动估算陀螺满量程。"""
+    def cancel_gyro_calib(self, key=None):
+        if key is None:
+            self.calibrations.clear()
+        else:
+            self.calibrations.pop(key, None)
+
+    def start_gyro_calib(self, key):
+        """开始一次量程校验：先清空缓冲，随后用 calib_capture 分轴采集。"""
         self.calibrations[key] = {
-            "t0": time.perf_counter(), "seconds": float(seconds),
-            "rows": [], "last": 0.0, "done": done,
+            "t0": time.perf_counter(), "rows": [], "last": 0.0,
+            "active": False, "end": 0.0, "done": None,
         }
 
-    def _calib_feed(self, pad, d):
-        key = getattr(pad, "key", "")
+    def calib_capture(self, key, seconds=10.0):
         c = self.calibrations.get(key)
         if not c:
             return
-        now = time.perf_counter()
-        if c["last"] and now - c["last"] < 0.012:
+        c["active"] = True
+        c["end"] = time.perf_counter() + float(seconds)
+
+    def finish_gyro_calib(self, key, done=None):
+        c = self.calibrations.pop(key, None)
+        if not c:
             return
-        c["last"] = now
-        ax, ay, az, gx, gy, gz = d["imu"][0]
-        c["rows"].append((now - c["t0"], ax, ay, az, gx, gy, gz))
-        if now - c["t0"] < c["seconds"]:
-            return
-        self.calibrations.pop(key, None)
         dps = None
         try:
             dps = self._solve_gyro_scale(c["rows"])
@@ -1019,16 +1031,35 @@ class Bridge:
             # 合理性保护：与当前有效量程偏差过大则不采用
             base = float(((self.devices.get(key) or {}).get("settings") or {}).get("gyro_dps") or 0.0)
             if base <= 0:
-                base = float(getattr(pad, "cfg", {}).get("gyro_dps", 2000.0))
+                with self.pads_lock:
+                    for p in self.pads:
+                        if getattr(p, "key", "") == key:
+                            base = float(p.cfg.get("gyro_dps", 0.0))
+                            break
             if base and not (0.75 * base <= dps <= 1.33 * base):
                 dps = None
         if dps:
             self.set_device_setting(key, "gyro_dps", dps)
-        if c.get("done"):
+        if done:
             try:
-                c["done"](dps)
+                done(dps)
             except Exception:
                 pass
+
+    def _calib_feed(self, pad, d):
+        key = getattr(pad, "key", "")
+        c = self.calibrations.get(key)
+        if not c or not c.get("active"):
+            return
+        now = time.perf_counter()
+        if now >= c["end"]:
+            c["active"] = False
+            return
+        if c["last"] and now - c["last"] < 0.012:
+            return
+        c["last"] = now
+        ax, ay, az, gx, gy, gz = d["imu"][0]
+        c["rows"].append((now - c["t0"], ax, ay, az, gx, gy, gz))
 
     @staticmethod
     def _solve_gyro_scale(rows):

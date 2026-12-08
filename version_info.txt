@@ -14,12 +14,12 @@ VSVersionInfo(
       StringTable('040904B0', [
         StringStruct('CompanyName', 'SQJCS'),
         StringStruct('FileDescription', 'Switch 手柄体感桥'),
-        StringStruct('FileVersion', '0.8.3.0'),
+        StringStruct('FileVersion', '0.8.4.0'),
         StringStruct('InternalName', 'SwitchBridge'),
         StringStruct('LegalCopyright', 'Copyright (C) 2026 SQJCS. GPL-3.0'),
         StringStruct('OriginalFilename', 'SwitchBridge.exe'),
         StringStruct('ProductName', 'SwitchBridge'),
-        StringStruct('ProductVersion', '0.8.3.0')
+        StringStruct('ProductVersion', '0.8.4.0')
       ])
     ]),
     VarFileInfo([VarStruct('Translation', [0x0409, 1200])])

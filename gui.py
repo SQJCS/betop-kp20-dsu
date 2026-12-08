@@ -6,6 +6,7 @@
 界面只负责开关和状态展示，真正的协议逻辑在 betop_dsu.py。
 """
 import ctypes
+import json
 import logging
 import logging.handlers
 import os
@@ -22,7 +23,7 @@ from PIL import Image, ImageTk
 from betop_dsu import Bridge, DSU_PORT, load_cfg, mask_sensitive
 
 APP_NAME = "SwitchBridge"
-APP_VER = "0.8.3"
+APP_VER = "0.8.4"
 BG = "#10141f"
 CARD = "#181d2b"
 FG = "#e6ecf7"
@@ -227,7 +228,7 @@ class Tooltip:
             pass
         tk.Label(self.tip, text=self.text, justify="left", bg="#1b2438",
                  fg=FG, bd=1, relief="solid", padx=8, pady=5,
-                 font=("Segoe UI", 9), wraplength=300).pack()
+                 font=("Segoe UI", 9), wraplength=430).pack()
 
     def hide(self, _event=None):
         if self.tip is not None:
@@ -322,8 +323,8 @@ class App:
         self.root = tk.Tk()
         self.root.report_callback_exception = self._tk_error
         self.root.title(f"{APP_NAME} — Switch 手柄体感桥")
-        self.root.geometry("900x860")
-        self.root.minsize(840, 800)
+        self._restore_geometry()
+        self.root.minsize(700, 800)
         self.root.configure(bg=BG)
         try:
             self.root.iconbitmap(resource_path(os.path.join("assets", "icon.ico")))
@@ -389,6 +390,14 @@ class App:
                           command=lambda s=slot: self.select_slot(s))
             b.pack(side="left", padx=(0, 4))
             self.slot_buttons.append(b)
+        b2 = tk.Button(tabs, text="⟲  重置所有槽位", font=("Segoe UI", 9, "bold"),
+                       bg="#3a2b4a", fg="#e3d9ff", activebackground="#4b3760",
+                       activeforeground="#f3ecff", relief="solid", bd=1,
+                       highlightthickness=1, highlightbackground="#6f5a8a",
+                       padx=12, pady=3, cursor="hand2", command=self.reset_every_slot)
+        b2.pack(side="left", padx=(18, 0))
+        Tooltip(b2, "把所有已连接手柄的参数恢复默认")
+        card.grid_columnconfigure(3, weight=1)
         devrow = tk.Frame(card, bg=CARD)
         devrow.grid(row=2, column=0, columnspan=4, sticky="w",
                     padx=(14, 6), pady=(2, 4))
@@ -408,8 +417,15 @@ class App:
                                 "范围 -90~90 度。",
             "smooth": "陀螺仪低通滤波：数值越大越稳，但延迟越大。"
                        "北通这类噪声偏大的手柄可以试 0.4~0.6。",
-            "gyro_dps": "陀螺仪满量程（°/s）。0 = 跟随 profile 配置。"
-                         "北通实测约 1000，默认 2000 会转过量、导致回正。",
+            "gyro_dps": "量程指手柄陀螺仪能测的最大转动速度，程序靠它把原始读数换算成真实转速，"
+                         "填错会让所有转动按比例失真：\n"
+                         "填大 - 转动被放大，容易转过头，停下后镜头可能还会自己偏移；\n"
+                         "填小 - 转动被缩小，转半天画面才动一点。\n"
+                         "所以体感能正常使用的情况下不用调节，只有出现了体感转不动不跟手"
+                         "或者体感停止后镜头还会自己动等问题时才调节。\n"
+                         "一般手柄默认是 2000，北通鲲鹏 20 绝尘白实测填 1000 比较合适，"
+                         "软件已经预设了这款手柄的参数方案。\n"
+                         "不确定可以点「自动校验量程」，结果仅供参考，最终再按实际体验微调。",
         }
         specs = [
             ("pitch_gain", "上下 X 灵敏度", 0.2, 3.0, 0.05, 2),
@@ -418,7 +434,7 @@ class App:
             ("pitch_down_gain", "下↓ 灵敏度", 0.2, 3.0, 0.05, 2),
             ("pitch_zero_deg", "姿势零点", -90.0, 90.0, 1.0, 0),
             ("smooth", "平滑", 0.0, 0.95, 0.05, 2),
-            ("gyro_dps", "陀螺量程 0=跟随", 0.0, 4000.0, 100.0, 0),
+            ("gyro_dps", "陀螺量程 °/s", 0.0, 4000.0, 100.0, 0),
         ]
         for i, (key, label, lo, hi, step, dec) in enumerate(specs):
             lf = tk.Frame(card, bg=CARD)
@@ -446,20 +462,15 @@ class App:
                        padx=14, pady=3, cursor="hand2", command=self.reset_all)
         b1.pack(side="left")
         Tooltip(b1, "把当前槽位这台手柄的 6 项参数恢复默认")
-        b2 = tk.Button(rbrow, text="⟲  重置所有槽位", font=("Segoe UI", 9, "bold"),
-                       bg="#3a2b4a", fg="#e3d9ff", activebackground="#4b3760",
-                       activeforeground="#f3ecff", relief="solid", bd=1,
-                       highlightthickness=1, highlightbackground="#6f5a8a",
-                       padx=14, pady=3, cursor="hand2", command=self.reset_every_slot)
-        b2.pack(side="left", padx=(8, 0))
-        Tooltip(b2, "把所有已连接手柄的 6 项参数恢复默认")
-        b3 = tk.Button(rbrow, text="🎯  自动校验量程", font=("Segoe UI", 9, "bold"),
-                       bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
-                       activeforeground="#ffffff", relief="solid", bd=1,
-                       highlightthickness=1, highlightbackground="#5a6f8a",
-                       padx=14, pady=3, cursor="hand2", command=self.start_gyro_calib)
-        b3.pack(side="left", padx=(8, 0))
-        Tooltip(b3, "点击后随意转动手柄 15 秒，自动估算该手柄的陀螺满量程")
+        self.calib_btn = tk.Button(card, text="🎯  自动校验量程",
+                                   font=("Segoe UI", 9, "bold"),
+                                   bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
+                                   activeforeground="#ffffff", relief="solid", bd=1,
+                                   highlightthickness=1, highlightbackground="#5a6f8a",
+                                   padx=10, pady=2, cursor="hand2",
+                                   command=self.start_gyro_calib)
+        self.calib_btn.grid(row=9, column=3, sticky="w", padx=(8, 0))
+        Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
 
         prow = 11
         pframe = tk.Frame(card, bg=CARD)
@@ -522,7 +533,7 @@ class App:
     # ---------------- 行为 ----------------
     def _on_log(self, line):
         logging.info(line)
-        self.logq.put(line)
+        self._queue_log(line)
 
     def _tk_error(self, *args):
         logging.error("Tk 回调异常", exc_info=args)
@@ -532,6 +543,7 @@ class App:
             pass
 
     def start(self):
+        self._calib_abort()
         if self.bridge.status()["running"]:
             return
         logging.info("启动体感桥")
@@ -540,6 +552,7 @@ class App:
         self._append("[系统] 正在启动…")
 
     def stop(self):
+        self._calib_abort()
         logging.info("停止体感桥")
         self.bridge.stop()
         self._append("[系统] 已停止")
@@ -568,7 +581,51 @@ class App:
             self.auto_var.set(self._auto_state)
             self._append("[系统] 写入开机启动项失败（权限不足？）")
 
+    def _ui_path(self):
+        return os.path.join(data_dir(), "ui.json")
+
+    def _restore_geometry(self):
+        default = "720x860"
+        g = default
+        try:
+            with open(self._ui_path(), encoding="utf-8") as f:
+                g = json.load(f).get("geometry") or default
+        except Exception:
+            g = default
+        try:
+            self.root.geometry(g)
+            self.root.update_idletasks()
+            w, h = self.root.winfo_width(), self.root.winfo_height()
+            x, y = self.root.winfo_x(), self.root.winfo_y()
+            sw = self.root.winfo_screenwidth()
+            sh = self.root.winfo_screenheight()
+            if x < -w + 80 or y < -h + 80 or x > sw - 80 or y > sh - 80:
+                self.root.geometry("720x860")
+        except Exception:
+            self.root.geometry(default)
+
+    def _save_geometry(self):
+        try:
+            if self.root.state() != "normal":
+                return
+            w, h = self.root.winfo_width(), self.root.winfo_height()
+            x, y = self.root.winfo_x(), self.root.winfo_y()
+            data = {}
+            try:
+                with open(self._ui_path(), encoding="utf-8") as f:
+                    data = json.load(f)
+            except Exception:
+                data = {}
+            data["geometry"] = "%dx%d+%d+%d" % (w, h, x, y)
+            tmp = self._ui_path() + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False)
+            os.replace(tmp, self._ui_path())
+        except Exception:
+            pass
+
     def hide_to_tray(self):
+        self._save_geometry()
         self.root.withdraw()
 
     def show(self):
@@ -615,7 +672,7 @@ class App:
     def _apply_setting(self, key, value):
         dev = self._active_key()
         if not dev:
-            self._flash("该槽位没有手柄")
+            self._flash("该槽位没有手柄", "#f59e0b")
             return None
         return self.bridge.set_device_setting(dev, key, value)
 
@@ -631,15 +688,21 @@ class App:
         return pad.get("key", "") if pad else ""
 
     def refresh_setting_ui(self):
-        key = self._active_key()
-        conf = self.bridge.device_conf(key) if key else dict(Bridge.DEVICE_DEFAULTS)
+        dev_key = self._active_key()
+        conf = self.bridge.device_conf(dev_key) if dev_key else dict(Bridge.DEVICE_DEFAULTS)
         for key, ui in self.setting_ui.items():
             try:
                 focused = self.root.focus_get() is ui["ent"]
             except Exception:
                 focused = False
             if not focused and not ui["slider"].dragging:
-                self._set_gain_ui(ui, float(conf.get(key, 0.0)))
+                val = float(conf.get(key, 0.0))
+                if key == "gyro_dps":
+                    try:
+                        val = float(self.bridge.effective_gyro_dps(dev_key))
+                    except Exception:
+                        pass
+                self._set_gain_ui(ui, val)
 
     # ---------------- 方案 ----------------
     def reload_presets(self):
@@ -654,6 +717,10 @@ class App:
     def _on_preset_selected(self, _event=None):
         value = self.preset_var.get()
         if value == PRESET_NEW:
+            if not (self.bridge.status().get("pads") or []):
+                self._flash("没有手柄，不能新建方案", "#f59e0b")
+                self.preset_var.set(self.bridge.active_preset_name() or "")
+                return
             self.save_preset_as()
             return
         if value and self.bridge.load_preset(value):
@@ -661,9 +728,9 @@ class App:
             self._flash(f"已加载「{value}」")
             self._append(f"[系统] 已加载方案: {value}")
 
-    def _flash(self, text):
+    def _flash(self, text, color=None):
         text = text if len(text) <= 16 else text[:15] + "…"
-        self.saved_lbl.configure(text=text)
+        self.saved_lbl.configure(text=text, fg=color or GREEN)
         try:
             x = self.pframe.winfo_x() + self.pframe.winfo_width() + 8
             y = self.pframe.winfo_y() + 4
@@ -690,32 +757,34 @@ class App:
             self._flash(f"已保存「{name}」")
             self._append(f"[系统] 方案已保存: {name}")
         else:
-            self._flash("没有手柄，未保存")
+            self._flash("没有手柄，未保存", "#f59e0b")
 
     def save_preset_as(self):
+        if not (self.bridge.status().get("pads") or []):
+            self._flash("没有手柄，不能新建方案", "#f59e0b")
+            self.reload_presets()
+            return
         name = simpledialog.askstring("新建方案", "给这套参数起个名字：",
                                       parent=self.root)
         if not name or not name.strip():
             self.reload_presets()
             return
         name = name.strip()
-        # 新建方案：先把所有已连接设备恢复默认，再保存
-        self.bridge.reset_all_devices()
-        self.refresh_setting_ui()
+        # 新建方案：直接保存当前参数，不做任何重置
         if self.bridge.save_preset(name):
             self.reload_presets()
             self.preset_var.set(name)
             self._flash(f"已新建「{name}」")
-            self._append(f"[系统] 新建方案: {name}（参数已重置）")
+            self._append(f"[系统] 新建方案: {name}（已保存当前参数）")
         else:
-            self._flash("没有手柄，未保存")
+            self._flash("没有手柄，未保存", "#f59e0b")
 
     def rename_pad(self):
         slot = self.active_slot
         st = self.bridge.status()
         by_slot = {p["slot"]: p for p in (st.get("pads") or [])}
         if slot not in by_slot:
-            self._flash("该槽位没有手柄")
+            self._flash("该槽位没有手柄", "#f59e0b")
             return
         key = by_slot[slot].get("key", "")
         cur = self.bridge.device_alias(key) or (by_slot[slot].get("product") or "")
@@ -768,35 +837,128 @@ class App:
     def start_gyro_calib(self):
         dev = self._active_key()
         if not dev:
-            self._flash("该槽位没有手柄")
+            self._flash("该槽位没有手柄", "#f59e0b")
             return
         ok = messagebox.askokcancel(
             "自动校验量程",
-            "接下来采集 15 秒，请按顺序、慢而稳地做：\n\n"
-            "① 抬头 / 低头        约 5 秒\n"
-            "② 左右侧倾（倒向一侧） 约 5 秒\n"
-            "③ 左右转身            约 5 秒\n\n"
-            "不要猛甩；点确定后立即开始。",
+            "接下来分三步校验，每步 10 秒，请慢而稳：\n\n"
+            "① X 轴：正面朝上水平放置，沿 X 轴来回旋转（抬头→低头）\n"
+            "② Y 轴：正面朝上水平放置，沿 Y 轴来回旋转（向左握把→向右握把）\n"
+            "③ Z 轴：正面朝上水平放置，沿 Z 轴来回旋转（顺时针→逆时针）\n\n"
+            "请跟着下面的日志输出栏的蓝色文字操作。",
             parent=self.root)
         if not ok:
             return
-        self._flash("校验中：① 抬头 / 低头 5 秒…")
-        self.root.after(5000, lambda: self._flash("校验中：② 左右侧倾 5 秒…"))
-        self.root.after(10000, lambda: self._flash("校验中：③ 左右转身 5 秒…"))
-        self.bridge.start_gyro_calib(dev, 15.0, self._on_calib_done)
+        self._calib_token = getattr(self, "_calib_token", 0) + 1
+        self._calib_run_token = self._calib_token
+        self.bridge.start_gyro_calib(dev)
+        self._calib_dev = dev
+        try:
+            self.calib_btn.configure(text="■  停止测量", bg="#ea580c", fg="#ffffff",
+                                     activebackground="#c2410c",
+                                     command=self.stop_gyro_calib)
+        except Exception:
+            pass
+        self._calib_axes = [
+            ("x", "请将手柄正面朝上水平放置，等待5秒后开始沿着x轴来回旋转（将手柄抬头，然后低头。重复此动作）"),
+            ("y", "请将手柄正面朝上水平放置，等待5秒后开始沿着y轴来回旋转（将手柄往左侧握把方向偏转，然后再往右侧方向偏转。重复此动作）"),
+            ("z", "请将手柄正面朝上水平放置，等待5秒后开始沿着z轴来回旋转（保持手柄正面向上，先将手柄沿着顺时针旋转，然后再沿着逆时针方向旋转。重复此动作）"),
+        ]
+        self._calib_step(0)
+
+    def stop_gyro_calib(self):
+        self._calib_abort()
+        self._append_orange("[校验] 已停止")
+        self._flash("已停止校验")
+
+    def _calib_abort(self):
+        self._calib_token = getattr(self, "_calib_token", 0) + 1
+        try:
+            self.bridge.cancel_gyro_calib()
+        except Exception:
+            pass
+        try:
+            self.calib_btn.configure(text="🎯  自动校验量程", bg="#2b3a4a",
+                                     fg="#d9ecff", activebackground="#37495c",
+                                     command=self.start_gyro_calib)
+        except Exception:
+            pass
+
+    def _calib_step(self, idx):
+        if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
+            return
+        if idx >= len(self._calib_axes):
+            self._append_orange("[校验] 正在计算量程…")
+            self.bridge.finish_gyro_calib(self._calib_dev, self._on_calib_done)
+            return
+        _axis, prompt = self._calib_axes[idx]
+        self._append_orange("[校验] " + prompt)
+        self._append_orange("[校验] 准备：", end="")
+        self._calib_wait(5, idx)
+
+    def _calib_wait(self, n, idx):
+        if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
+            return
+        if n > 0:
+            self._append_orange(" %d" % n, end="")
+            self.root.after(1000, lambda: self._calib_wait(n - 1, idx))
+        else:
+            self._append_orange("", end="\n")
+            self._calib_begin(idx)
+
+    def _calib_begin(self, idx):
+        if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
+            return
+        self._append_orange("[校验] 开始：", end="")
+        self.bridge.calib_capture(self._calib_dev, 10.0)
+        self._calib_count(10, idx)
+
+    def _calib_count(self, n, idx):
+        if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
+            return
+        if n > 0:
+            self._append_orange(" %d" % n, end="")
+            self.root.after(1000, lambda: self._calib_count(n - 1, idx))
+        else:
+            self._append_orange("", end="\n")
+            self._calib_step(idx + 1)
 
     def _on_calib_done(self, dps):
+        tok = getattr(self, "_calib_run_token", None)
         def finish():
+            if getattr(self, "_calib_token", 0) != tok:
+                return
+            try:
+                self.calib_btn.configure(text="🎯  自动校验量程", bg="#2b3a4a",
+                                         fg="#d9ecff", activebackground="#37495c",
+                                         command=self.start_gyro_calib)
+            except Exception:
+                pass
             if dps:
                 self.refresh_setting_ui()
-                self._flash("量程 ≈ %d °/s，已保存到该手柄" % dps)
-                self._append("[系统] 自动校验量程: %d °/s" % dps)
+                self._append_orange("[校验] 自动校验量程结果：%d °/s（已保存）" % dps)
+                self._flash("量程 ≈ %d °/s" % dps)
             else:
-                self._flash("校验失败：数据不足或转动太少")
+                self._append_orange("[校验] 失败：数据不足或与当前量程偏差过大，未修改")
+                self._flash("校验失败")
         try:
             self.after(0, finish)
         except Exception:
             finish()
+
+    def _append_orange(self, line, end="\n"):
+        line = mask_sensitive(line)
+        self.log.configure(state="normal")
+        self.log.insert("end", line + end, ("orange",))
+        self.log.tag_configure("orange", foreground="#38bdf8")
+        try:
+            lines = int(self.log.index("end-1c").split(".")[0])
+            if lines > 500:
+                self.log.delete("1.0", "%d.0" % (lines - 500))
+        except Exception:
+            pass
+        self.log.see("end")
+        self.log.configure(state="disabled")
 
     def reset_setting(self, key):
         default = Bridge.SLOT_DEFAULTS.get(key)
@@ -804,7 +966,7 @@ class App:
             return
         dev = self._active_key()
         if not dev:
-            self._flash("该槽位没有手柄")
+            self._flash("该槽位没有手柄", "#f59e0b")
             return
         self.bridge.set_device_setting(dev, key, default)
         self.refresh_setting_ui()
@@ -813,7 +975,7 @@ class App:
     def reset_all(self):
         dev = self._active_key()
         if not dev:
-            self._flash("该槽位没有手柄")
+            self._flash("该槽位没有手柄", "#f59e0b")
             return
         for key, default in Bridge.DEVICE_DEFAULTS.items():
             self.bridge.set_device_setting(dev, key, default)
@@ -833,12 +995,29 @@ class App:
                                     disabledforeground="#9a8080")
 
     def reset_every_slot(self):
+        if not messagebox.askokcancel(
+                "重置所有槽位",
+                "将把所有已连接手柄的参数恢复默认，确定继续？",
+                parent=self.root):
+            return
         keys = self.bridge.reset_all_devices()
         self.refresh_setting_ui()
         if keys:
             self._flash(f"已重置 {len(keys)} 台设备")
         else:
-            self._flash("没有手柄")
+            self._flash("没有手柄", "#f59e0b")
+
+    def _queue_log(self, line):
+        q = self.logq
+        try:
+            if q.qsize() >= 2000:
+                q.get_nowait()  # 队列满时丢弃最旧的一条，避免无限堆积
+        except queue.Empty:
+            pass
+        try:
+            q.put_nowait(line)
+        except queue.Full:
+            pass
 
     def _append(self, line):
         line = mask_sensitive(line)
@@ -884,6 +1063,13 @@ class App:
         self._update_buttons(bool(st["running"]))
         by_slot = {p["slot"]: p for p in (st.get("pads") or [])}
         self._pads_by_slot = by_slot
+        try:
+            present = {p.get("key") for p in by_slot.values() if p.get("key")}
+            if hasattr(self, "_seen_pad_keys"):
+                self._seen_pad_keys &= present
+        except Exception:
+            pass
+        self._detect_builtin_pad(by_slot)
         for slot in range(4):
             b = self.slot_buttons[slot]
             mark = "①②③④"[slot]
@@ -897,6 +1083,43 @@ class App:
         else:
             self.slot_device.configure(text="（空槽位）", fg=MUTED)
         self.refresh_setting_ui()
+
+    def _detect_builtin_pad(self, by_slot):
+        if not hasattr(self, "_seen_pad_keys"):
+            self._seen_pad_keys = set()
+        active = ""
+        try:
+            active = self.bridge.active_preset_name() or ""
+            if active and active not in self.bridge.list_presets():
+                active = ""
+        except Exception:
+            active = ""
+        for _slot, pad in by_slot.items():
+            key = pad.get("key") or ""
+            if not key or key in self._seen_pad_keys:
+                continue
+            self._seen_pad_keys.add(key)
+            product = (pad.get("product") or "").upper()
+            alias = pad.get("alias") or ""
+            if "BTP-KP20D" in product or "鲲鹏20" in alias:
+                if not active:
+                    self._append_colored(
+                        "[系统] 识别到北通鲲鹏20绝尘白，将加载预设参数", "#7ee2b8")
+
+    def _append_colored(self, line, color):
+        line = mask_sensitive(line)
+        tag = "col_" + color.strip("#")
+        self.log.configure(state="normal")
+        self.log.insert("end", line + "\n", (tag,))
+        self.log.tag_configure(tag, foreground=color)
+        try:
+            lines = int(self.log.index("end-1c").split(".")[0])
+            if lines > 500:
+                self.log.delete("1.0", "%d.0" % (lines - 500))
+        except Exception:
+            pass
+        self.log.see("end")
+        self.log.configure(state="disabled")
 
     # ---------------- 托盘 ----------------
     def _start_tray(self):
@@ -924,6 +1147,7 @@ class App:
         threading.Thread(target=self.tray.run, daemon=True).start()
 
     def quit(self):
+        self._save_geometry()
         self._closing = True
         logging.info("退出程序")
         try:
