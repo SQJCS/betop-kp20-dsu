@@ -392,9 +392,9 @@ class App:
             b.pack(side="left", padx=(0, 4))
             self.slot_buttons.append(b)
         b2 = tk.Button(tabs, text="⟲  重置所有槽位滑动条参数", font=("Segoe UI", 9, "bold"),
-                       bg="#3a2b4a", fg="#e3d9ff", activebackground="#4b3760",
-                       activeforeground="#f3ecff", relief="solid", bd=1,
-                       highlightthickness=1, highlightbackground="#6f5a8a",
+                       bg="#264653", fg="#d8f3ef", activebackground="#2f5a6b",
+                       activeforeground="#ffffff", relief="solid", bd=1,
+                       highlightthickness=1, highlightbackground="#3f7a8a",
                        padx=12, pady=3, cursor="hand2", command=self.reset_every_slot)
         b2.pack(side="left", padx=(18, 0))
         Tooltip(b2, "把所有已连接手柄的参数恢复默认")
