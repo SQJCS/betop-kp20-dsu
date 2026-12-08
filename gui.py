@@ -377,6 +377,7 @@ class App:
         card = tk.Frame(self.root, bg=CARD)
         card.grid_columnconfigure(0, minsize=140)
         card.grid_columnconfigure(1, minsize=300)
+        card.grid_columnconfigure(2, minsize=40)
         card.pack(fill="x", padx=20, pady=8)
         self.state_lbl = tk.Label(card, text="● 已停止", font=("Segoe UI", 11, "bold"),
                                   fg=RED, bg=CARD, anchor="w")
@@ -445,6 +446,9 @@ class App:
         for i, (key, label, lo, hi, step, dec) in enumerate(specs):
             lf = tk.Frame(card, bg=CARD)
             lf.grid(row=3 + i, column=0, sticky="w", padx=(14, 6), pady=2)
+            lf.configure(width=140, height=22)
+            lf.grid_propagate(False)
+            lf.pack_propagate(False)
             tk.Label(lf, text=label, font=("Segoe UI", 9), fg=MUTED,
                      bg=CARD).pack(side="left")
             if key in tips:
@@ -472,6 +476,7 @@ class App:
         acard = tk.Frame(self.root, bg=CARD)
         acard.grid_columnconfigure(0, minsize=140)
         acard.grid_columnconfigure(1, minsize=300)
+        acard.grid_columnconfigure(2, minsize=40)
         acard.pack(fill="x", padx=20, pady=(0, 8))
         axrow = tk.Frame(acard, bg=CARD)
         tk.Label(acard, text="以下选项仅在体感的运动有问题时调节，如果使用正常请不要乱动，否则反而会有问题。",
@@ -504,6 +509,9 @@ class App:
                 ("yaw_comp", "左右补偿", -0.5, 0.5, 0.01, 3)]):
             lf = tk.Frame(acard, bg=CARD)
             lf.grid(row=2 + i, column=0, sticky="w", padx=(14, 6), pady=2)
+            lf.configure(width=140, height=22)
+            lf.grid_propagate(False)
+            lf.pack_propagate(False)
             tk.Label(lf, text=label, font=("Segoe UI", 9), fg=MUTED,
                      bg=CARD).pack(side="left")
             _tips = {
@@ -534,6 +542,9 @@ class App:
         Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
         lf = tk.Frame(acard, bg=CARD)
         lf.grid(row=5, column=0, sticky="w", padx=(14, 6), pady=2)
+            lf.configure(width=140, height=22)
+            lf.grid_propagate(False)
+            lf.pack_propagate(False)
         tk.Label(lf, text="陀螺量程 °/s", font=("Segoe UI", 9), fg=MUTED,
                  bg=CARD).pack(side="left")
         self._info_badge(lf, "陀螺仪换算比例，填错会让转动失真；北通用 1000，一般手柄 2000。").pack(side="left", padx=(5, 0))
