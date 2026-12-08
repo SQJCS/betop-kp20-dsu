@@ -524,19 +524,6 @@ class App:
                        tip="恢复这一项的默认值").grid(
                            row=9 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
-        self.calib_row = tk.Frame(card, bg=CARD)
-        self.calib_row.grid(row=11, column=0, columnspan=3, sticky="w",
-                            padx=14, pady=(8, 2))
-        self.calib_btn = tk.Button(self.calib_row, text="🎯  自动校验量程",
-                                   font=("Segoe UI", 9, "bold"),
-                                   bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
-                                   activeforeground="#ffffff", relief="solid", bd=1,
-                                   highlightthickness=1, highlightbackground="#5a6f8a",
-                                   padx=10, pady=2, cursor="hand2",
-                                   command=self.start_gyro_calib)
-        self.calib_btn.pack(side="left")
-        self._info_badge(self.calib_row, "按提示做三步测量，自动估算陀螺量程；只在转动异常时使用。").pack(side="left", padx=(6, 0))
-        Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
         lf = tk.Frame(card, bg=CARD)
         lf.grid(row=12, column=0, sticky="w", padx=(14, 6), pady=2)
         lf.configure(width=140, height=22)
@@ -552,6 +539,11 @@ class App:
         IconButton(card, "↺", lambda: self.reset_setting("gyro_dps"),
                    tip="恢复这一项的默认值").grid(
                        row=12, column=2, sticky="w", padx=(10, 0), pady=2)
+        self.calib_link = tk.Label(card, text="自动校验量程", font=("Segoe UI", 9, "underline"),
+                                   fg="#38bdf8", bg=CARD, cursor="hand2")
+        self.calib_link.grid(row=12, column=3, sticky="w", padx=(10, 0), pady=2)
+        self.calib_link.bind("<Button-1>", lambda _e: self.start_gyro_calib())
+        Tooltip(self.calib_link, "按提示做三步测量，自动估算陀螺量程；只在转动异常时使用")
         crow = tk.Frame(card, bg=CARD)
         crow.grid(row=13, column=0, columnspan=3, sticky="w", padx=14, pady=(8, 10))
         cb = tk.Button(crow, text="⟲  重置当前槽位校准数据", font=("Segoe UI", 9, "bold"),
