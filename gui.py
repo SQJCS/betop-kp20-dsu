@@ -666,17 +666,17 @@ class App:
     def _ask_close_action(self):
         dlg = tk.Toplevel(self.root)
         dlg.title("关闭 SwitchBridge")
-        dlg.configure(bg=BG)
+        dlg.configure(bg=CARD, highlightbackground="#2a3550", highlightthickness=1)
         dlg.resizable(False, False)
         dlg.transient(self.root)
-        tk.Label(dlg, text="关闭窗口时要怎么做？", bg=BG, fg=FG,
-                 font=("Segoe UI", 10, "bold")).pack(padx=20, pady=(16, 8))
+        tk.Label(dlg, text="关闭窗口时要怎么做？", bg=CARD, fg=FG,
+                 font=("Segoe UI", 10, "bold")).pack(padx=22, pady=(18, 8))
         remember_var = tk.BooleanVar(value=False)
         tk.Checkbutton(dlg, text="不再提示（记住我的选择）", variable=remember_var,
-                       bg=BG, fg=MUTED, selectcolor=CARD, activebackground=BG,
-                       activeforeground=FG).pack(anchor="w", padx=20)
-        row = tk.Frame(dlg, bg=BG)
-        row.pack(padx=20, pady=(12, 16))
+                       bg=CARD, fg=MUTED, selectcolor=BG, activebackground=CARD,
+                       activeforeground=FG).pack(anchor="w", padx=22)
+        row = tk.Frame(dlg, bg=CARD)
+        row.pack(padx=22, pady=(14, 18))
         result = {"choice": None}
 
         def pick(value):
