@@ -391,7 +391,7 @@ class App:
                           command=lambda s=slot: self.select_slot(s))
             b.pack(side="left", padx=(0, 4))
             self.slot_buttons.append(b)
-        b2 = tk.Button(tabs, text="⟲  重置所有槽位", font=("Segoe UI", 9, "bold"),
+        b2 = tk.Button(tabs, text="⟲  重置所有槽位滑动条参数", font=("Segoe UI", 9, "bold"),
                        bg="#3a2b4a", fg="#e3d9ff", activebackground="#4b3760",
                        activeforeground="#f3ecff", relief="solid", bd=1,
                        highlightthickness=1, highlightbackground="#6f5a8a",
@@ -456,7 +456,7 @@ class App:
         rbrow = tk.Frame(card, bg=CARD)
         rbrow.grid(row=10, column=0, columnspan=2, sticky="w",
                    padx=14, pady=(10, 2))
-        b1 = tk.Button(rbrow, text="⟲  重置当前槽位", font=("Segoe UI", 9, "bold"),
+        b1 = tk.Button(rbrow, text="⟲  重置当前槽位滑动条参数", font=("Segoe UI", 9, "bold"),
                        bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
                        activeforeground="#fff0f0", relief="solid", bd=1,
                        highlightthickness=1, highlightbackground="#8a5a5a",
