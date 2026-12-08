@@ -1,4 +1,4 @@
-﻿# 把某个 tag 的 GitHub Release 附件同步到 Gitee 发行版
+# 把某个 tag 的 GitHub Release 附件同步到 Gitee 发行版
 # 用法：双击 发布到Gitee.bat，或在仓库根目录执行：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish_gitee.ps1 -Tag v0.8.0
 param(
@@ -18,6 +18,12 @@ if (-not $Tag) {
 
 if (-not $Token) {
     $tf = Join-Path $env:LOCALAPPDATA 'SwitchBridge\gitee_token.txt'
+    if (Test-Path $tf) {
+        $Token = (Get-Content $tf -Raw).Trim()
+    }
+}
+if (-not $Token) {
+    $tf = Join-Path $PSScriptRoot '..\.gitee_token'
     if (Test-Path $tf) {
         $Token = (Get-Content $tf -Raw).Trim()
     }
