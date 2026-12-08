@@ -332,6 +332,7 @@ class App:
             pass
 
         self.logq = queue.Queue()
+        self._preset_dirty = False
         self.actions = queue.Queue()   # 托盘 → 主线程的动作队列（tkinter 不能跨线程调用）
         self._closing = False
         self.cfg_path = os.path.join(data_dir(), "betop_config.json")
@@ -575,6 +576,31 @@ class App:
         except Exception:
             pass
 
+    def _mark_preset_dirty(self):
+        self._preset_dirty = True
+
+    def _confirm_save_preset(self):
+        if not getattr(self, "_preset_dirty", False):
+            return True
+        res = messagebox.askyesnocancel(
+            "保存方案",
+            "当前方案有未保存的改动。\n\n"
+            "是：保存\n否：不保存\n取消：不停止",
+            parent=self.root)
+        if res is None:
+            return False
+        if res:
+            name = self.preset_var.get().strip()
+            if not name or name == PRESET_NEW:
+                self.save_preset_as()
+                name = self.preset_var.get().strip()
+                if not name:
+                    return False
+            else:
+                self.bridge.save_preset(name)
+            self._preset_dirty = False
+        return True
+
     def start(self):
         self._calib_abort()
         if self.bridge.status()["running"]:
@@ -585,6 +611,8 @@ class App:
         self._append("[系统] 正在启动…")
 
     def stop(self):
+        if not self._confirm_save_preset():
+            return
         self._calib_abort()
         logging.info("停止体感桥")
         self.bridge.stop()
@@ -790,6 +818,7 @@ class App:
         if not dev:
             self._flash("该槽位没有手柄", "#f59e0b")
             return None
+        self._mark_preset_dirty()
         return self.bridge.set_device_setting(dev, key, value)
 
     def select_slot(self, slot):
@@ -841,6 +870,7 @@ class App:
             return
         if value and self.bridge.load_preset(value):
             self.refresh_setting_ui()
+            self._preset_dirty = False
             self._flash(f"已加载「{value}」")
             self._append(f"[系统] 已加载方案: {value}")
 
@@ -870,6 +900,7 @@ class App:
         if self.bridge.save_preset(name):
             self.reload_presets()
             self.preset_var.set(name)
+            self._preset_dirty = False
             self._flash(f"已保存「{name}」")
             self._append(f"[系统] 方案已保存: {name}")
         else:
@@ -890,6 +921,7 @@ class App:
         if self.bridge.save_preset(name):
             self.reload_presets()
             self.preset_var.set(name)
+            self._preset_dirty = False
             self._flash(f"已新建「{name}」")
             self._append(f"[系统] 新建方案: {name}（已保存当前参数）")
         else:
@@ -1053,6 +1085,7 @@ class App:
                 pass
             if dps:
                 self.refresh_setting_ui()
+                self._mark_preset_dirty()
                 self._append_orange("[校验] 自动校验量程结果：%d °/s（已保存）" % dps)
                 self._flash("量程 ≈ %d °/s" % dps)
             else:
@@ -1140,6 +1173,7 @@ class App:
     def _on_axis_done(self, ok):
         def finish():
             if ok:
+                self._mark_preset_dirty()
                 self._append_orange("[标定] 轴向已应用。若方向不对，点「重置轴向」。")
                 self._flash("轴向标定完成")
             else:
@@ -1156,6 +1190,7 @@ class App:
             self._flash("该槽位没有手柄", "#f59e0b")
             return
         self.bridge.clear_axis(dev)
+        self._mark_preset_dirty()
         self._append_orange("[标定] 已重置轴向，恢复内置配置")
         self._flash("已重置轴向")
 
@@ -1168,6 +1203,7 @@ class App:
             self._flash("该槽位没有手柄", "#f59e0b")
             return
         self.bridge.set_device_setting(dev, key, default)
+        self._mark_preset_dirty()
         self.refresh_setting_ui()
         self._flash("已恢复该项默认")
 
@@ -1178,7 +1214,9 @@ class App:
             return
         for key, default in Bridge.DEVICE_DEFAULTS.items():
             self.bridge.set_device_setting(dev, key, default)
+        self._mark_preset_dirty()
         self.refresh_setting_ui()
+        self._mark_preset_dirty()
         self._flash("已重置全部")
         self._append(f"[系统] 已重置槽位{self.active_slot + 1} 的全部调节项")
 
@@ -1200,6 +1238,7 @@ class App:
                 parent=self.root):
             return
         keys = self.bridge.reset_all_devices()
+        self._mark_preset_dirty()
         self.refresh_setting_ui()
         if keys:
             self._flash(f"已重置 {len(keys)} 台设备")
@@ -1346,6 +1385,8 @@ class App:
         threading.Thread(target=self.tray.run, daemon=True).start()
 
     def quit(self):
+        if not self._confirm_save_preset():
+            return
         self._save_geometry()
         self._closing = True
         logging.info("退出程序")
