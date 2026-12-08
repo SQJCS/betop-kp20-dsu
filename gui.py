@@ -479,10 +479,10 @@ class App:
 
         prow = 11
         pframe = tk.Frame(card, bg=CARD)
-        pframe.grid(row=prow, column=0, columnspan=4, sticky="w",
+        pframe.grid(row=prow + 1, column=0, columnspan=4, sticky="w",
                     padx=(14, 6), pady=(8, 2))
         axrow = tk.Frame(card, bg=CARD)
-        axrow.grid(row=prow + 1, column=0, columnspan=4, sticky="w",
+        axrow.grid(row=prow, column=0, columnspan=4, sticky="w",
                    padx=(14, 6), pady=(2, 8))
         ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
                         bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
