@@ -453,6 +453,14 @@ class App:
                         padx=8, pady=3, cursor="hand2", command=self.reset_axis)
         ax2.pack(side="left", padx=(6, 0))
         Tooltip(ax2, "清除自动标定的轴向，回到内置配置")
+        badge = self._info_badge(
+            axrow,
+            "「自动标定轴向」：按提示做抬头/侧倾/转身三个动作，自动推算手柄的轴向。\n"
+            "「重置轴向」：清除标定结果，恢复内置配置。\n"
+            "手柄方向正常时不需要动这两项。")
+        badge.pack(side="left", padx=(8, 0))
+        tk.Label(axrow, text="能用就不调节", font=("Segoe UI", 8),
+                 fg=MUTED, bg=CARD).pack(side="left", padx=(6, 0))
 
         for i, (key, label, lo, hi, step, dec) in enumerate(specs):
             lf = tk.Frame(card, bg=CARD)
