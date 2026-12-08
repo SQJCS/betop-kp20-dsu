@@ -1329,6 +1329,26 @@ class Bridge:
             self.devices[key] = entry
             self._save_devices()
 
+    def invert_axis_yaw(self, key):
+        """左右反了时翻转 yaw 行，并按右手系重算 roll。"""
+        entry = dict(self.devices.get(key) or {})
+        m = entry.get("axis_matrix")
+        if not m:
+            return False
+        X = list(m[0])
+        Z = [-v for v in m[2]]
+        Y = [Z[1] * X[2] - Z[2] * X[1],
+             Z[2] * X[0] - Z[0] * X[2],
+             Z[0] * X[1] - Z[1] * X[0]]
+        entry["axis_matrix"] = [X, Y, Z]
+        self.devices[key] = entry
+        with self.pads_lock:
+            for pad in self.pads:
+                if getattr(pad, "key", "") == key:
+                    pad.axis_matrix = entry["axis_matrix"]
+                    break
+        return True
+
     def set_device_alias(self, key, alias):
         if not key:
             return ""
