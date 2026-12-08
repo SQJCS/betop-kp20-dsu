@@ -151,6 +151,20 @@ def main():
         for r in rows:
             f.write("%.4f,%d,%d,%d,%d,%d,%d,%d\n" % r)
 
+    # 只保留最近 20 个抓包文件，避免 captures/ 无限累积
+    try:
+        folder = os.path.dirname(os.path.abspath(out))
+        olds = sorted(
+            (os.path.join(folder, n) for n in os.listdir(folder) if n.endswith(".csv")),
+            key=os.path.getmtime, reverse=True)
+        for old in olds[20:]:
+            try:
+                os.remove(old)
+            except OSError:
+                pass
+    except OSError:
+        pass
+
     dur = max(1e-6, time.perf_counter() - t0)
     print(f"frames={frames}  rate={frames/dur:.1f} Hz  timeouts={timeouts}  dup3={dup3}")
     if rows:

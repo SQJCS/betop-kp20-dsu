@@ -679,6 +679,7 @@ class Bridge:
             self.devices.pop(k, None)
         if bad:
             self._save_devices()
+        self.prune_devices()
         self._migrated = False
         self.slot_gains = read_cfg(self.gains_path) if self.gains_path else {}
 
@@ -886,6 +887,32 @@ class Bridge:
     def device_alias(self, key):
         return str((self.devices.get(key) or {}).get("alias", "")) if key else ""
 
+    def prune_devices(self, days=90):
+        """为旧条目补 last_seen，并清理长期未使用的设备记录。"""
+        if not isinstance(self.devices, dict):
+            return
+        now = time.time()
+        changed = False
+        removed = 0
+        for key in list(self.devices):
+            entry = self.devices.get(key)
+            if not isinstance(entry, dict):
+                self.devices.pop(key, None)
+                changed = True
+                continue
+            seen = entry.get("last_seen")
+            if not isinstance(seen, (int, float)):
+                entry["last_seen"] = now
+                changed = True
+            elif now - seen > days * 86400:
+                self.devices.pop(key, None)
+                changed = True
+                removed += 1
+        if changed:
+            self._save_devices()
+        if removed:
+            self.log(f"已清理 {removed} 台超过 {days} 天未使用的设备")
+
     def _save_devices(self):
         if not self.devices_path or not self.devices:
             return
@@ -991,12 +1018,16 @@ class Bridge:
             except Exception as exc:
                 self.log(f"应用方案失败: {exc}")
         if key in self.devices:
+            entry = self.devices[key]
+            if isinstance(entry, dict):
+                entry["last_seen"] = time.time()
+                self._save_devices()
             return
         entry = {}
         settings = dict(self.slot_gains.get(str(pad.slot)) or {})
         alias = str(self.aliases.get(str(pad.slot), ""))
         if settings or alias:
-            entry = {"settings": settings}
+            entry = {"settings": settings, "last_seen": time.time()}
             if alias:
                 entry["alias"] = alias
         if entry:
