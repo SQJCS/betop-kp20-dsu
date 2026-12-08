@@ -1910,10 +1910,7 @@ class Bridge:
         # 槽位参数：灵敏度、上下分开增益、平滑（全部按槽位保存）
         gyro[0] *= float(sc["pitch_gain"])
         gyro[yaw_idx] *= float(sc["yaw_gain"])
-        if gyro[0] > 0:
-            gyro[0] *= float(sc["pitch_up_gain"]) * float(c.get("pitch_up_gain", 1.0))
-        else:
-            gyro[0] *= float(sc["pitch_down_gain"]) * float(c.get("pitch_down_gain", 1.0))
+
 
         smooth = max(float(c.get("smooth", 0.0)), float(sc["smooth"]))
         if smooth > 0.0:
