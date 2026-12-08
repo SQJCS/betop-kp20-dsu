@@ -435,7 +435,7 @@ class App:
                          "填小 - 转动被缩小，转半天画面才动一点。\n"
                          "所以体感能正常使用的情况下不用调节，只有出现了体感转不动不跟手"
                          "或者体感停止后镜头还会自己动等问题时才调节。\n"
-                         "一般手柄默认是 2000，北通鲲鹏 20 绝尘白实测填 1000 比较合适，"
+                         "一般手柄默认是 2000，北通鲲鹏20绝尘白实测填 1000 比较合适，"
                          "软件已经预设了这款手柄的参数方案。\n"
                          "不确定可以点「自动校验量程」，结果仅供参考，最终再按实际体验微调。",
         }
@@ -531,7 +531,7 @@ class App:
         lf.pack_propagate(False)
         tk.Label(lf, text="陀螺量程 °/s", font=("Segoe UI", 9), fg=MUTED,
                  bg=CARD).pack(side="left")
-        self._info_badge(lf, "陀螺仪换算比例，填错会让转动失真；北通用 1000，一般手柄 2000。").pack(side="left", padx=(5, 0))
+        self._info_badge(lf, "陀螺仪换算比例，填错会让转动失真；北通鲲鹏20绝尘白用 1000，一般手柄 2000。").pack(side="left", padx=(5, 0))
         self.setting_ui["gyro_dps"] = self._gain_cell(
             card, 12, 1, lambda v: self._apply_setting("gyro_dps", v),
             slider_width=230, minv=0.0, maxv=4000.0, step=100.0,
