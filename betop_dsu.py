@@ -978,7 +978,7 @@ class Bridge:
                     return float(pad.cfg.get("gyro_dps", 2000.0))
         return 2000.0
 
-    def set_device_setting(self, key, name, value):
+    def set_device_setting(self, key, name, value, save=False):
         if not key or name not in self.DEVICE_RANGES:
             return None
         lo, hi = self.DEVICE_RANGES[name]
@@ -992,7 +992,8 @@ class Bridge:
         settings[name] = value
         entry["settings"] = settings
         self.devices[key] = entry
-        self._save_devices()
+        if save:
+            self._save_devices()
         return value
 
     def reset_all_devices(self):
@@ -1004,8 +1005,7 @@ class Bridge:
             entry.pop("axis_matrix", None)
             self.devices[key] = entry
         if keys:
-            self._save_devices()
-            self.log(f"已重置 {len(keys)} 台设备的参数")
+            self.log(f"已重置 {len(keys)} 台设备的参数（保存方案后生效）")
         return keys
 
     # ---------------------------------------------------------------- 自动量程校验
@@ -1050,7 +1050,7 @@ class Bridge:
             if base and not (0.75 * base <= dps <= 1.33 * base):
                 dps = None
         if dps:
-            self.set_device_setting(key, "gyro_dps", dps)
+            self.set_device_setting(key, "gyro_dps", dps, save=False)
         if done:
             try:
                 done(dps)
@@ -1188,7 +1188,6 @@ class Bridge:
             entry = dict(self.devices.get(key) or {})
             entry["axis_matrix"] = matrix
             self.devices[key] = entry
-            self._save_devices()
             with self.pads_lock:
                 for pad in self.pads:
                     if getattr(pad, "key", "") == key:
@@ -1437,6 +1436,7 @@ class Bridge:
                 f.write("\n")
         except OSError:
             return False
+        self._save_devices()
         self.set_active_preset(name)
         self.log(f"已保存方案: {name}（{len(keys)} 台设备）")
         return True
