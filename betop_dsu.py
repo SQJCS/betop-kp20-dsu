@@ -1191,6 +1191,8 @@ class Bridge:
             try:
                 sizes = [len(x) for x in segs]
                 self.log("[标定] 分段样本数: " + str(sizes))
+                if not any(sizes):
+                    self.log("[标定] 没有收到手柄数据：请确认手柄已连接、桥已启动")
             except Exception:
                 pass
             if len(segs) >= 5:

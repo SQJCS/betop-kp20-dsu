@@ -986,9 +986,8 @@ class App:
         return c
 
     def start_gyro_calib(self):
-        dev = self._active_key()
+        dev = self._ensure_active_pad()
         if not dev:
-            self._flash("该槽位没有手柄", "#f59e0b")
             return
         ok = messagebox.askokcancel(
             "自动校验量程",
@@ -1112,10 +1111,24 @@ class App:
         self.log.see("end")
         self.log.configure(state="disabled")
 
-    def start_axis_calib(self):
+    def _ensure_active_pad(self):
         dev = self._active_key()
+        if dev:
+            return dev
+        pads = getattr(self, "_pads_by_slot", {}) or {}
+        if len(pads) == 1:
+            slot = next(iter(pads))
+            self.select_slot(slot)
+            return self._active_key()
+        if pads:
+            self._flash("当前槽位没有手柄，请先切到手柄所在槽位", "#f59e0b")
+        else:
+            self._flash("没有检测到手柄", "#f59e0b")
+        return ""
+
+    def start_axis_calib(self):
+        dev = self._ensure_active_pad()
         if not dev:
-            self._flash("该槽位没有手柄", "#f59e0b")
             return
         ok = messagebox.askokcancel(
             "自动标定轴向",
