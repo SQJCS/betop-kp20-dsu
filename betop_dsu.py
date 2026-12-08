@@ -610,6 +610,11 @@ def mask_sensitive(text):
     return text
 
 
+def model_key(ids, product):
+    """同型号键：VID/PID + 产品名（不含 CID/序列号）。"""
+    return f"{ids}|{product or '?'}"
+
+
 def device_key(ids, dev):
     """设备唯一键：优先序列号；没有序列号时用路径哈希兜底。
 
@@ -699,6 +704,9 @@ class Bridge:
         self.devices_path = (os.path.join(os.path.dirname(cfg_path), "devices.json")
                              if cfg_path else "")
         self.devices = read_cfg(self.devices_path) if self.devices_path else {}
+        self.axis_models_path = (os.path.join(os.path.dirname(cfg_path), "axis_models.json")
+                                 if cfg_path else "")
+        self.axis_models = read_cfg(self.axis_models_path) if self.axis_models_path else {}
         self.calibrations = {}   # key -> 自动量程校验采集状态
         # 清掉早期版本用完整设备路径做键的条目
         bad = [k for k in list(self.devices) if k.startswith("\\\\?\\hid")]
@@ -754,7 +762,8 @@ class Bridge:
             pad.dev = dev
             pad.cfg = cfg
             pad.profile_path = prof
-            pad.axis_matrix = ((self.devices.get(pad.key) or {}).get("axis_matrix")) if self.devices else None
+            pad.axis_matrix = (self.axis_models.get(model_key(ids, dev.product))
+                                or ((self.devices.get(pad.key) or {}).get("axis_matrix") if self.devices else None))
             if prof:
                 try:
                     pad.profile_mtime = os.path.getmtime(prof)
@@ -1176,15 +1185,21 @@ class Bridge:
         dps_out = None
         if res:
             matrix, dps = res
-            entry = dict(self.devices.get(key) or {})
-            entry["axis_matrix"] = [[float(v) for v in row] for row in matrix]
-            self.devices[key] = entry
-            self._save_devices()
+            matrix = [[float(v) for v in row] for row in matrix]
+            mk = None
             with self.pads_lock:
                 for pad in self.pads:
                     if getattr(pad, "key", "") == key:
-                        pad.axis_matrix = entry["axis_matrix"]
+                        mk = model_key(pad.ids, pad.product)
+                        pad.axis_matrix = matrix
                         break
+            if mk and self.axis_models_path:
+                self.axis_models[mk] = matrix
+                self._save_axis_models()
+            entry = dict(self.devices.get(key) or {})
+            entry.pop("axis_matrix", None)
+            self.devices[key] = entry
+            self._save_devices()
             if dps and 300.0 < dps < 4000.0:
                 self.set_device_setting(key, "gyro_dps", round(dps / 50.0) * 50)
                 dps_out = round(dps / 50.0) * 50
@@ -1268,16 +1283,19 @@ class Bridge:
         return M, s * 32767.0 * (180.0 / math.pi)
 
     def clear_axis(self, key):
+        with self.pads_lock:
+            for pad in self.pads:
+                if getattr(pad, "key", "") == key:
+                    mk = model_key(pad.ids, pad.product)
+                    self.axis_models.pop(mk, None)
+                    pad.axis_matrix = None
+                    break
+        self._save_axis_models()
         entry = dict(self.devices.get(key) or {})
         if "axis_matrix" in entry:
             entry.pop("axis_matrix", None)
             self.devices[key] = entry
             self._save_devices()
-        with self.pads_lock:
-            for pad in self.pads:
-                if getattr(pad, "key", "") == key:
-                    pad.axis_matrix = None
-                    break
 
     def set_device_alias(self, key, alias):
         if not key:
