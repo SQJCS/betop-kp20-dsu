@@ -61,6 +61,9 @@ jobs:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:GITEE_TOKEN)) {
+            if ('${{ github.repository }}' -eq 'SQJCS/betop-kp20-dsu') {
+              throw "GITEE_TOKEN 未配置：请在仓库 Settings → Secrets and variables → Actions 添加"
+            }
             Write-Host "GITEE_TOKEN 未配置，跳过 Gitee 发布"
             exit 0
           }
