@@ -461,7 +461,21 @@ class App:
                        highlightthickness=1, highlightbackground="#8a5a5a",
                        padx=14, pady=3, cursor="hand2", command=self.reset_all)
         b1.pack(side="left")
-        Tooltip(b1, "把当前槽位这台手柄的 6 项参数恢复默认")
+        Tooltip(b1, "把当前槽位这台手柄的参数恢复默认")
+        ax1 = tk.Button(rbrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
+                        bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
+                        activeforeground="#ffffff", relief="solid", bd=1,
+                        highlightthickness=1, highlightbackground="#5a6f8a",
+                        padx=10, pady=3, cursor="hand2", command=self.start_axis_calib)
+        ax1.pack(side="left", padx=(8, 0))
+        Tooltip(ax1, "按提示做三个方向的动作，自动推算手柄轴向")
+        ax2 = tk.Button(rbrow, text="重置轴向", font=("Segoe UI", 9),
+                        bg="#3a4358", fg=FG, activebackground="#4a566e",
+                        activeforeground=FG, relief="solid", bd=1,
+                        highlightthickness=1, highlightbackground="#5a6f8a",
+                        padx=8, pady=3, cursor="hand2", command=self.reset_axis)
+        ax2.pack(side="left", padx=(6, 0))
+        Tooltip(ax2, "清除自动标定的轴向，回到内置配置")
         self.calib_btn = tk.Button(card, text="🎯  自动校验量程",
                                    font=("Segoe UI", 9, "bold"),
                                    bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
@@ -1043,6 +1057,88 @@ class App:
             pass
         self.log.see("end")
         self.log.configure(state="disabled")
+
+    def start_axis_calib(self):
+        dev = self._active_key()
+        if not dev:
+            self._flash("该槽位没有手柄", "#f59e0b")
+            return
+        ok = messagebox.askokcancel(
+            "自动标定轴向",
+            "接下来分三步，每步 10 秒，请慢而稳：\n\n"
+            "① 抬头 / 低头\n"
+            "② 左右侧倾\n"
+            "③ 左右转身\n\n"
+            "请跟着日志里的蓝色文字操作。",
+            parent=self.root)
+        if not ok:
+            return
+        self._calib_token = getattr(self, "_calib_token", 0) + 1
+        self._calib_run_token = self._calib_token
+        self.bridge.start_gyro_calib(dev)
+        self._calib_dev = dev
+        self._axis_phases = [
+            ("x", "请做【抬头 / 低头】动作约 10 秒"),
+            ("y", "请做【左右侧倾】动作约 10 秒"),
+            ("z", "请做【左右转身】动作约 10 秒"),
+        ]
+        self._axis_step(0)
+
+    def _axis_step(self, idx):
+        if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
+            return
+        if idx >= len(self._axis_phases):
+            self._append_orange("[标定] 正在计算轴向…")
+            self.bridge.finish_axis_calib(self._calib_dev, self._on_axis_done)
+            return
+        _axis, prompt = self._axis_phases[idx]
+        self._append_orange("[标定] " + prompt)
+        self._append_orange("[标定] 准备：", end="")
+        self._axis_wait(5, idx)
+
+    def _axis_wait(self, n, idx):
+        if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
+            return
+        if n > 0:
+            self._append_orange(" %d" % n, end="")
+            self.root.after(1000, lambda: self._axis_wait(n - 1, idx))
+        else:
+            self._append_orange("", end="\n")
+            self._append_orange("[标定] 开始：", end="")
+            self.bridge.calib_capture(self._calib_dev, 10.0)
+            self._axis_count(10, idx)
+
+    def _axis_count(self, n, idx):
+        if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
+            return
+        if n > 0:
+            self._append_orange(" %d" % n, end="")
+            self.root.after(1000, lambda: self._axis_count(n - 1, idx))
+        else:
+            self._append_orange("", end="\n")
+            self._axis_step(idx + 1)
+
+    def _on_axis_done(self, dps):
+        def finish():
+            if dps:
+                self._append_orange("[标定] 轴向已应用（量程 %d °/s）。若方向不对，点「重置轴向」。" % dps)
+                self._flash("轴向标定完成")
+            else:
+                self._append_orange("[标定] 失败：动作幅度不足或数据质量不够，未修改")
+                self._flash("轴向标定失败", "#f59e0b")
+        try:
+            self.after(0, finish)
+        except Exception:
+            finish()
+
+    def reset_axis(self):
+        dev = self._active_key()
+        if not dev:
+            self._flash("该槽位没有手柄", "#f59e0b")
+            return
+        self.bridge.clear_axis(dev)
+        self._append_orange("[标定] 已重置轴向，恢复内置配置")
+        self._flash("已重置轴向")
 
     def reset_setting(self, key):
         default = Bridge.SLOT_DEFAULTS.get(key)

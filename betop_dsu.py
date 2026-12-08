@@ -650,6 +650,7 @@ class Pad:
         self.frames = 0
         self.cfg = {}
         self.profile_path = None
+        self.axis_matrix = None
         self.profile_mtime = 0.0
         self.thread = None
         self.active = True
@@ -753,6 +754,7 @@ class Bridge:
             pad.dev = dev
             pad.cfg = cfg
             pad.profile_path = prof
+            pad.axis_matrix = ((self.devices.get(pad.key) or {}).get("axis_matrix")) if self.devices else None
             if prof:
                 try:
                     pad.profile_mtime = os.path.getmtime(prof)
@@ -991,6 +993,7 @@ class Bridge:
         for key in keys:
             entry = dict(self.devices.get(key) or {})
             entry["settings"] = dict(self.DEVICE_DEFAULTS)
+            entry.pop("axis_matrix", None)
             self.devices[key] = entry
         if keys:
             self._save_devices()
@@ -1159,6 +1162,122 @@ class Bridge:
         if not (300.0 < dps < 6000.0):
             return None
         return float(int(round(dps / 50.0)) * 50)
+
+    def finish_axis_calib(self, key, done=None):
+        """结束三轴标定：解出 3x3 映射矩阵并保存到该设备。"""
+        c = self.calibrations.pop(key, None)
+        if not c:
+            return
+        res = None
+        try:
+            res = self._solve_axis_matrix(c["rows"])
+        except Exception:
+            res = None
+        dps_out = None
+        if res:
+            matrix, dps = res
+            entry = dict(self.devices.get(key) or {})
+            entry["axis_matrix"] = [[float(v) for v in row] for row in matrix]
+            self.devices[key] = entry
+            self._save_devices()
+            with self.pads_lock:
+                for pad in self.pads:
+                    if getattr(pad, "key", "") == key:
+                        pad.axis_matrix = entry["axis_matrix"]
+                        break
+            if dps and 300.0 < dps < 4000.0:
+                self.set_device_setting(key, "gyro_dps", round(dps / 50.0) * 50)
+                dps_out = round(dps / 50.0) * 50
+        if done:
+            try:
+                done(dps_out)
+            except Exception:
+                pass
+
+    @staticmethod
+    def _solve_axis_matrix(rows):
+        """用重力变化反解 3x3 映射矩阵（旋转，行列式 +1）与量程。"""
+        pts = []
+        for r in rows:
+            _, ax, ay, az, gx, gy, gz = r
+            n = math.sqrt(ax * ax + ay * ay + az * az)
+            if 3000.0 < n < 4500.0:
+                pts.append((r[0], (ax / n, ay / n, az / n), (gx, gy, gz)))
+        if len(pts) < 100:
+            return None
+        gs = []
+        for i in range(len(pts)):
+            lo, hi = max(0, i - 2), min(len(pts), i + 3)
+            sx = sum(p[1][0] for p in pts[lo:hi])
+            sy = sum(p[1][1] for p in pts[lo:hi])
+            sz = sum(p[1][2] for p in pts[lo:hi])
+            n = math.sqrt(sx * sx + sy * sy + sz * sz) or 1.0
+            gs.append((sx / n, sy / n, sz / n))
+        eqs = []
+        for i in range(3, len(pts) - 3):
+            dt = pts[i + 3][0] - pts[i - 3][0]
+            if dt <= 0:
+                continue
+            w = pts[i][2]
+            if math.sqrt(w[0] ** 2 + w[1] ** 2 + w[2] ** 2) > 15000:
+                continue
+            g = gs[i]
+            dg = ((gs[i + 3][0] - gs[i - 3][0]) / dt,
+                  (gs[i + 3][1] - gs[i - 3][1]) / dt,
+                  (gs[i + 3][2] - gs[i - 3][2]) / dt)
+            if math.sqrt(dg[0] ** 2 + dg[1] ** 2 + dg[2] ** 2) < 0.15:
+                continue
+            eqs.append((g, w, dg))
+        if len(eqs) < 60:
+            return None
+
+        def cross(a, b):
+            return (a[1] * b[2] - a[2] * b[1],
+                    a[2] * b[0] - a[0] * b[2],
+                    a[0] * b[1] - a[1] * b[0])
+
+        best = None
+        for perm in ((0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)):
+            for sx in (-1.0, 1.0):
+                for sy in (-1.0, 1.0):
+                    for sz in (-1.0, 1.0):
+                        M = [[0.0, 0.0, 0.0] for _ in range(3)]
+                        for i in range(3):
+                            M[i][perm[i]] = (sx, sy, sz)[i]
+                        det = (M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1])
+                               - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0])
+                               + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]))
+                        if det < 0:
+                            continue
+                        num = den = dg2 = 0.0
+                        for g, w, dg in eqs:
+                            mw = [sum(M[i][j] * w[j] for j in range(3)) for i in range(3)]
+                            gw = cross(g, mw)
+                            num += gw[0] * dg[0] + gw[1] * dg[1] + gw[2] * dg[2]
+                            den += gw[0] * gw[0] + gw[1] * gw[1] + gw[2] * gw[2]
+                            dg2 += dg[0] * dg[0] + dg[1] * dg[1] + dg[2] * dg[2]
+                        if den <= 0 or dg2 <= 0:
+                            continue
+                        s = num / den
+                        resid = (dg2 - num * num / den) / dg2
+                        if best is None or resid < best[0]:
+                            best = (resid, M, s)
+        if not best or best[0] > 0.7:
+            return None
+        resid, M, s = best
+        return M, s * 32767.0 * (180.0 / math.pi)
+
+    def clear_axis(self, key):
+        entry = dict(self.devices.get(key) or {})
+        if "axis_matrix" in entry:
+            entry.pop("axis_matrix", None)
+            self.devices[key] = entry
+            self._save_devices()
+        with self.pads_lock:
+            for pad in self.pads:
+                if getattr(pad, "key", "") == key:
+                    pad.axis_matrix = None
+                    break
 
     def set_device_alias(self, key, alias):
         if not key:
@@ -1484,16 +1603,25 @@ class Bridge:
         c = pad.cfg
         sc = self.device_conf(getattr(pad, "key", ""))
         ax, ay, az, gx, gy, gz = st["imu"][0]
-        accel = [ax * SW_ACCEL_G, ay * SW_ACCEL_G, az * SW_ACCEL_G]
         dps_setting = float(sc.get("gyro_dps", 0.0))
         if dps_setting <= 0:
             dps_setting = float(c.get("gyro_dps", 2000.0))
         dps = dps_setting / 32767.0
-        gyro = [gx * dps, gy * dps, gz * dps]
-        accel = [accel[i] * c["accel_sign"][i] for i in range(3)]
-        gyro = [gyro[i] * c["gyro_sign"][i] for i in range(3)]
-        accel = [accel[i] for i in c["accel_order"]]
-        gyro = [gyro[i] for i in c["gyro_order"]]
+        matrix = getattr(pad, "axis_matrix", None)
+        if matrix:
+            # 自动标定结果：直接把原始轴映射到 Switch/ DSU 轴
+            araw = [ax * SW_ACCEL_G, ay * SW_ACCEL_G, az * SW_ACCEL_G]
+            graw = [gx * dps, gy * dps, gz * dps]
+            accel = [sum(matrix[i][j] * araw[j] for j in range(3)) for i in range(3)]
+            gyro = [sum(matrix[i][j] * graw[j] for j in range(3)) for i in range(3)]
+            accel = [accel[0], accel[2], -accel[1]]   # Switch -> DSU
+        else:
+            accel = [ax * SW_ACCEL_G, ay * SW_ACCEL_G, az * SW_ACCEL_G]
+            gyro = [gx * dps, gy * dps, gz * dps]
+            accel = [accel[i] * c["accel_sign"][i] for i in range(3)]
+            gyro = [gyro[i] * c["gyro_sign"][i] for i in range(3)]
+            accel = [accel[i] for i in c["accel_order"]]
+            gyro = [gyro[i] for i in c["gyro_order"]]
 
         # 陀螺仪零偏：先用连续静止帧求平均，之后只在很慢时才微调
         acc_mag = math.sqrt(accel[0] ** 2 + accel[1] ** 2 + accel[2] ** 2)
