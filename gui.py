@@ -500,13 +500,6 @@ class App:
                         padx=8, pady=3, cursor="hand2", command=self.reset_axis)
         ax2.pack(side="left", padx=(6, 0))
         Tooltip(ax2, "清除自动标定的轴向，回到内置配置")
-        ax3 = tk.Button(axrow, text="反转左右", font=("Segoe UI", 9),
-                        bg="#3a4358", fg=FG, activebackground="#4a566e",
-                        activeforeground=FG, relief="solid", bd=1,
-                        highlightthickness=1, highlightbackground="#5a6f8a",
-                        padx=8, pady=3, cursor="hand2", command=self.invert_yaw)
-        ax3.pack(side="left", padx=(6, 0))
-        Tooltip(ax3, "标定后如果左右/侧倾方向反了，点这里翻转")
         badge = self._info_badge(
             axrow,
             "「自动标定轴向」：按提示做抬头/侧倾/转身三个动作，自动推算手柄的轴向。\n"
