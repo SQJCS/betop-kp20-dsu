@@ -435,7 +435,6 @@ class App:
             ("pitch_down_gain", "下↓ 灵敏度", 0.2, 3.0, 0.05, 2),
             ("pitch_zero_deg", "姿势零点", -90.0, 90.0, 1.0, 0),
             ("smooth", "平滑", 0.0, 0.95, 0.05, 2),
-            ("gyro_dps", "陀螺量程 °/s", 0.0, 4000.0, 100.0, 0),
         ]
         for i, (key, label, lo, hi, step, dec) in enumerate(specs):
             lf = tk.Frame(card, bg=CARD)
@@ -454,7 +453,7 @@ class App:
                            row=3 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
         rbrow = tk.Frame(card, bg=CARD)
-        rbrow.grid(row=10, column=0, columnspan=2, sticky="w",
+        rbrow.grid(row=9, column=0, columnspan=2, sticky="w",
                    padx=14, pady=(10, 2))
         b1 = tk.Button(rbrow, text="⟲  重置当前槽位滑动条参数", font=("Segoe UI", 9, "bold"),
                        bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
@@ -463,19 +462,6 @@ class App:
                        padx=14, pady=3, cursor="hand2", command=self.reset_all)
         b1.pack(side="left")
         Tooltip(b1, "把当前槽位这台手柄的参数恢复默认")
-        self.calib_row = tk.Frame(card, bg=CARD)
-        self.calib_row.grid(row=9, column=3, sticky="w", padx=(8, 0))
-        self.calib_btn = tk.Button(self.calib_row, text="🎯  自动校验量程",
-                                   font=("Segoe UI", 9, "bold"),
-                                   bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
-                                   activeforeground="#ffffff", relief="solid", bd=1,
-                                   highlightthickness=1, highlightbackground="#5a6f8a",
-                                   padx=10, pady=2, cursor="hand2",
-                                   command=self.start_gyro_calib)
-        self.calib_btn.pack(side="left")
-        tk.Label(self.calib_row, text="能用就不调节", font=("Segoe UI", 9, "bold"),
-                 fg="#f5c542", bg=CARD).pack(side="left", padx=(6, 0))
-        Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
 
         acard = tk.Frame(self.root, bg=CARD)
         acard.pack(fill="x", padx=20, pady=(0, 8))
@@ -517,6 +503,32 @@ class App:
             IconButton(acard, "↺", lambda k=key: self.reset_setting(k),
                        tip="恢复这一项的默认值").grid(
                            row=1 + i, column=2, sticky="w", padx=(10, 0), pady=2)
+
+        self.calib_row = tk.Frame(acard, bg=CARD)
+        self.calib_row.grid(row=3, column=0, columnspan=3, sticky="w",
+                            padx=14, pady=(8, 2))
+        self.calib_btn = tk.Button(self.calib_row, text="🎯  自动校验量程",
+                                   font=("Segoe UI", 9, "bold"),
+                                   bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
+                                   activeforeground="#ffffff", relief="solid", bd=1,
+                                   highlightthickness=1, highlightbackground="#5a6f8a",
+                                   padx=10, pady=2, cursor="hand2",
+                                   command=self.start_gyro_calib)
+        self.calib_btn.pack(side="left")
+        tk.Label(self.calib_row, text="能用就不调节", font=("Segoe UI", 9, "bold"),
+                 fg="#f5c542", bg=CARD).pack(side="left", padx=(6, 0))
+        Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
+        lf = tk.Frame(acard, bg=CARD)
+        lf.grid(row=4, column=0, sticky="w", padx=(14, 6), pady=2)
+        tk.Label(lf, text="陀螺量程 °/s", font=("Segoe UI", 9), fg=MUTED,
+                 bg=CARD).pack(side="left")
+        self.setting_ui["gyro_dps"] = self._gain_cell(
+            acard, 4, 1, lambda v: self._apply_setting("gyro_dps", v),
+            slider_width=230, minv=0.0, maxv=4000.0, step=100.0,
+            entry_width=5, initial=0.0, decimals=0)
+        IconButton(acard, "↺", lambda: self.reset_setting("gyro_dps"),
+                   tip="恢复这一项的默认值").grid(
+                       row=4, column=2, sticky="w", padx=(10, 0), pady=2)
 
         prow = 13
         pcard = tk.Frame(self.root, bg=CARD)
