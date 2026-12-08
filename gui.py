@@ -375,6 +375,7 @@ class App:
                  fg=MUTED, bg=BG).pack(anchor="w")
 
         card = tk.Frame(self.root, bg=CARD)
+        card.grid_columnconfigure(0, minsize=118)
         card.pack(fill="x", padx=20, pady=8)
         self.state_lbl = tk.Label(card, text="● 已停止", font=("Segoe UI", 11, "bold"),
                                   fg=RED, bg=CARD, anchor="w")
@@ -413,6 +414,10 @@ class App:
 
         self.setting_ui = {}
         tips = {
+            "pitch_gain": "整体的上下灵敏度（陀螺 pitch 轴）。",
+            "yaw_gain": "整体的左右灵敏度（陀螺 yaw 轴）。",
+            "pitch_up_gain": "只影响向上抬的灵敏度。",
+            "pitch_down_gain": "只影响向下压的灵敏度。",
             "pitch_zero_deg": "把当前握持角度当作水平。游戏若用重力判断上下，"
                                 "设置后手腕原地翻转也能像水平抬起一样容易触发向上。"
                                 "范围 -90~90 度。",
