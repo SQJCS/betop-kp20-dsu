@@ -20,3 +20,7 @@ calibration.txt
 .idea/
 Thumbs.db
 desktop.ini
+
+# Gitee 发布脚本（仅本地，不提交）
+tools/publish_gitee.ps1
+发布到Gitee.bat
