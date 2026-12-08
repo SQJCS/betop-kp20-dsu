@@ -146,25 +146,6 @@ SavageWind 的体感源优先级是 *DSU server takes it first*，会绕过 SDL 
 
 > 不需要安装 Python，也不需要 `.bat`。首次运行会在 `%LOCALAPPDATA%\SwitchBridge` 生成配置与日志。
 
-**从源码运行（开发者）**
-
-```
-python betop_dsu.py
-```
-
-或双击 `启动体感桥.bat`。
-
-### 命令行参数（开发者）
-
-| 参数 | 说明 |
-|---|---|
-| `--list` | 列出当前在位 HID，标出哪些能当 Switch 手柄用 |
-| `--port 26760` | DSU 端口，默认 26760（同时跑多个实例时改） |
-| `--rate 180` | 每秒向游戏发送的数据包数，默认 180 |
-| `--init` | 主动发送 Switch 手柄初始化序列（游戏没开、单独跑桥时用） |
-| `--verbose` | 打印客户端连接与订阅事件 |
-| `--config x.json` | 指定轴映射配置 |
-
 ## 多手柄（DSU 多槽位）
 
 DSU 协议支持 4 个槽位（slot 0~3），本桥会把手柄按接入顺序分配：
@@ -207,17 +188,6 @@ dist\SwitchBridge\SwitchBridge.exe --autostart  # 后台托盘并自动开桥
 > 杀软信任区——程序不联网、不写系统目录，只监听本机回环端口。
 
 > 首次运行时 Windows 可能弹一次防火墙提示。因为只绑定回环地址，选「允许」或「取消」都不影响本机游戏使用。
-
-## 构建
-
-本地一键：
-
-```
-build.bat        # 建 .venv、装依赖、PyInstaller 打包 → dist\SwitchBridge\SwitchBridge.exe
-```
-
-GitHub Actions（`.github/workflows/build.yml`）：push / PR / 手动触发都会构建并打包成
-`SwitchBridge-win64.zip` 上传 artifact；打 `v*` 标签时自动创建 Release 并附上该 zip。
 
 ## 配置与设备 profile
 
@@ -330,16 +300,6 @@ DSU 的 `(pitch, yaw, roll)` / `(accel X, Y, Z)`。等价于：
 - 当前方案为空时，日志会提示“识别到北通鲲鹏20绝尘白，将加载预设参数”；
 - 其他手柄走通用配置（默认量程 2000），可用界面上的「自动校验量程」测量。
 
-## 自检
-
-```bash
-python tools/dsu_probe.py      # 校验版本/端口/体感包格式与 CRC，并显示实时期望值
-python tools/imu_capture.py 5  # 只读抓 5 秒原始 IMU 到 captures/*.csv
-```
-
-`dsu_probe.py` 正常应输出 `magic=b'DSUS' ... crc=OK ✓`，并显示
-`accel=(0,0,1.02) g`（静止平放时）。
-
 ## 排错
 
 | 现象 | 处理 |
@@ -368,34 +328,6 @@ python tools/imu_capture.py 5  # 只读抓 5 秒原始 IMU 到 captures/*.csv
 - **界面**：新增「陀螺量程」滑块和「自动校验量程」按钮；「重置所有槽位」带确认框；记住窗口位置与大小
 - **日志**：精简为关键事件，界面最多 500 行，文件 1 MB × 3 滚动；桥到界面的队列上限 2000 条，防止卡顿时堆积
 - **内置北通鲲鹏20绝尘白参数**：识别到该手柄且当前方案为空时，日志提示“将加载预设参数”
-
-## 文件
-
-```
-betop_dsu.py            体感桥主程序（HID 读取 + DSU 服务端，CLI）
-gui.py                  GUI + 托盘入口（SwitchBridge.exe 的源码）
-betop_config.json       通用轴映射配置（热加载）
-profiles/               按 VID/PID + 产品串的设备标定
-assets/                 图标（icon.ico / icon.png / tray.png）
-build.bat               本地一键打包
-SwitchBridge.spec       PyInstaller 配置
-.github/workflows/      GitHub Actions（自动构建 exe + Release）
-启动体感桥.bat           无界面运行体感桥
-校准体感.bat             运行轴标定（约 30 秒，结果写 calibration.txt）
-calibration.txt         最近一次标定结果
-tools/calibrate.py      轴标定脚本（自动生成设备 profile）
-tools/imu_capture.py    原始 IMU 抓包（只读，诊断用）
-tools/dsu_probe.py      DSU 协议自检客户端
-```
-
-## 后续可扩展
-
-- **真 Pro 手柄的自动握手**：目前 `--init` 只在命令行可用，GUI 未暴露；真 Switch Pro 手柄
-  开机先发 `0x3F`，需要先握手才会切到 `0x30`；
-- **ViGEm 虚拟手柄输出**：让只认 XInput 的程序（RetroArch、老游戏）也能用（无体感）；
-- **虚拟 Switch HID 设备**：让 yuzu / Ryujinx 这类不消费 DSU 的模拟器也能吃到校准后的体感
-  （需要内核态虚拟 HID 驱动，工程量大）；
-- 死区 / 陀螺零偏自动校准等进一步滤波。
 
 ## 官方 NS 档（蓝牙）：实测不可用（已排除代码因素）
 
