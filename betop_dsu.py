@@ -1226,9 +1226,8 @@ class Bridge:
             return None
         v1 = abs(w1[a1])
         v2 = abs(w2[a2])
-        if v1 < 1e-6 or v2 < 1e-6:
-            return None
-        if sorted(abs(x) for x in w1)[-2] > 0.6 * v1 or sorted(abs(x) for x in w2)[-2] > 0.6 * v2:
+        # 只要求主轴明显、幅度足够；真实动作会带一点其他轴，不再强制比例
+        if v1 < 50.0 or v2 < 50.0:
             return None
         X = [0.0, 0.0, 0.0]
         X[a1] = 1.0 if w1[a1] > 0 else -1.0
