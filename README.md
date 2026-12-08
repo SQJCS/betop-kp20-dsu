@@ -205,11 +205,11 @@ dist\SwitchBridge\SwitchBridge.exe --autostart  # 后台托盘并自动开桥
 | 现象 | 处理 |
 |---|---|
 | 游戏 Motion source 显示 none | 桥没起来 / 端口被占：看桥窗口是否打印 `DSU 服务已监听` |
-| 日志出现 `[dsu] disconnected: motion timeout` | 桥被关闭或崩溃，重启 `启动体感桥.bat` |
-| 有体感但方向反了 | 改对应 `profiles/` 文件里相关轴的 `sign`，重启桥生效 |
+| 日志出现 `[dsu] disconnected: motion timeout` | 桥被关闭或崩溃：重新打开 `SwitchBridge.exe` 并点「启动」 |
+| 有体感但方向反了 | 先点「自动校验量程」重新测量；仍然反的话把 `switchbridge.log` 反馈给作者 |
 | 有体感但太灵敏/太迟钝 | 游戏内 Options > Controls 的 Motion sensitivity |
-| 想确认手柄原始数据 | `python tools/imu_capture.py 5`，转动时 gyro 峰值应明显 > 0 |
-| 杀毒软件拦截/删除 exe | PyInstaller 产物的常见误报。把 `SwitchBridge` 整个目录加入信任区；或直接从源码运行 `python gui.py` |
+| 想反馈问题 | 点「数据目录」，把里面的 `switchbridge.log` 一起发出来 |
+| 杀毒软件拦截/删除 exe | PyInstaller 产物的常见误报。把 `SwitchBridge` 整个目录加入杀软信任区 |
 | 托盘图标不见了 | 任务栏右下角「^」里找；程序未退出（可在任务管理器确认 `SwitchBridge.exe`） |
 | 开机自启没生效 | 检查 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下是否有 `SwitchBridge` 项；或重新勾选一次 |
 
