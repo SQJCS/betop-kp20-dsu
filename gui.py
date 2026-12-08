@@ -554,11 +554,11 @@ class App:
                        row=12, column=2, sticky="w", padx=(10, 0), pady=2)
         crow = tk.Frame(card, bg=CARD)
         crow.grid(row=13, column=0, columnspan=3, sticky="w", padx=14, pady=(8, 10))
-        cb = tk.Button(crow, text="重置本设备全部校准", font=("Segoe UI", 9),
-                       bg="#3a4358", fg=FG, activebackground="#4a566e",
-                       activeforeground=FG, relief="solid", bd=1,
-                       highlightthickness=1, highlightbackground="#5a6f8a",
-                       padx=10, pady=3, cursor="hand2",
+        cb = tk.Button(crow, text="⟲  重置当前槽位校准数据", font=("Segoe UI", 9, "bold"),
+                       bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
+                       activeforeground="#fff0f0", relief="solid", bd=1,
+                       highlightthickness=1, highlightbackground="#7a3a3a",
+                       padx=12, pady=3, cursor="hand2",
                        command=self.reset_all_calibration)
         cb.pack(side="left")
         Tooltip(cb, "清除自动标定轴向、侧倾/左右补偿和陀螺量程，恢复内置默认")
