@@ -441,11 +441,6 @@ class App:
             lf.grid(row=3 + i, column=0, sticky="w", padx=(14, 6), pady=2)
             tk.Label(lf, text=label, font=("Segoe UI", 9), fg=MUTED,
                      bg=CARD).pack(side="left")
-            tips = {
-                "lean_comp": "左右侧倾时镜头会轻微左右转，就调这里；自动标定会写入一个值，可在此微调。",
-                "yaw_comp": "左右转身时画面会轻微上移，就调这里；自动标定会写入一个值，可在此微调。",
-            }
-            self._info_badge(lf, tips[key]).pack(side="left", padx=(5, 0))
             if key in tips:
                 badge = self._info_badge(lf, tips[key])
                 badge.pack(side="left", padx=(6, 0))
@@ -504,6 +499,11 @@ class App:
             lf.grid(row=2 + i, column=0, sticky="w", padx=(14, 6), pady=2)
             tk.Label(lf, text=label, font=("Segoe UI", 9), fg=MUTED,
                      bg=CARD).pack(side="left")
+            _tips = {
+                "lean_comp": "左右侧倾时镜头会轻微左右转，就调这里；自动标定会写入一个值，可在此微调。",
+                "yaw_comp": "左右转身时画面会轻微上移，就调这里；自动标定会写入一个值，可在此微调。",
+            }
+            self._info_badge(lf, _tips[key]).pack(side="left", padx=(5, 0))
             self.setting_ui[key] = self._gain_cell(
                 acard, 2 + i, 1, lambda v, k=key: self._apply_setting(k, v),
                 slider_width=230, minv=lo, maxv=hi, step=step,
