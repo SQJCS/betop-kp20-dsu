@@ -348,7 +348,7 @@ class App:
         self._build_ui()
         self.select_slot(0)
         self.reload_presets()
-        self.root.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
+        self.root.protocol("WM_DELETE_WINDOW", self.on_window_close)
         self.root.after(300, self._poll)
         self._start_tray()
         if self.autostart:
@@ -504,7 +504,6 @@ class App:
         data_btn = self._button(btns, "数据目录", self.open_dir, "#3a4358")
         data_btn.pack(side="left")
         Tooltip(data_btn, "普通用户无需打开。\n用于备份配置，或反馈问题时查看 switchbridge.log。")
-        self._button(btns, "隐藏到托盘", self.hide_to_tray, "#3a4358").pack(side="right")
 
         opts = tk.Frame(self.root, bg=BG)
         opts.pack(fill="x", padx=20, pady=(0, 4))
@@ -625,6 +624,83 @@ class App:
             os.replace(tmp, self._ui_path())
         except Exception:
             pass
+
+    def _close_prefs(self):
+        try:
+            with open(self._ui_path(), encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+
+    def _save_close_prefs(self, action=None, ask=None):
+        data = self._close_prefs()
+        if action is not None:
+            data["close_action"] = action
+        if ask is not None:
+            data["close_ask"] = bool(ask)
+        try:
+            tmp = self._ui_path() + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False)
+            os.replace(tmp, self._ui_path())
+        except Exception:
+            pass
+
+    def on_window_close(self):
+        prefs = self._close_prefs()
+        action = prefs.get("close_action")
+        ask = prefs.get("close_ask", True)
+        if not ask and action in ("hide", "exit"):
+            self.quit() if action == "exit" else self.hide_to_tray()
+            return
+        choice, remember = self._ask_close_action()
+        if choice is None:
+            return
+        if remember:
+            self._save_close_prefs(action=choice, ask=False)
+        if choice == "exit":
+            self.quit()
+        else:
+            self.hide_to_tray()
+
+    def _ask_close_action(self):
+        dlg = tk.Toplevel(self.root)
+        dlg.title("关闭 SwitchBridge")
+        dlg.configure(bg=BG)
+        dlg.resizable(False, False)
+        dlg.transient(self.root)
+        tk.Label(dlg, text="关闭窗口时要怎么做？", bg=BG, fg=FG,
+                 font=("Segoe UI", 10, "bold")).pack(padx=20, pady=(16, 8))
+        remember_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(dlg, text="不再提示（记住我的选择）", variable=remember_var,
+                       bg=BG, fg=MUTED, selectcolor=CARD, activebackground=BG,
+                       activeforeground=FG).pack(anchor="w", padx=20)
+        row = tk.Frame(dlg, bg=BG)
+        row.pack(padx=20, pady=(12, 16))
+        result = {"choice": None}
+
+        def pick(value):
+            result["choice"] = value
+            dlg.destroy()
+
+        tk.Button(row, text="隐藏到托盘", font=("Segoe UI", 9, "bold"),
+                  bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
+                  activeforeground="#ffffff", relief="solid", bd=1,
+                  padx=14, pady=4, cursor="hand2",
+                  command=lambda: pick("hide")).pack(side="left")
+        tk.Button(row, text="直接关闭", font=("Segoe UI", 9, "bold"),
+                  bg="#7a2b2b", fg="#ffd9d9", activebackground="#8f3535",
+                  activeforeground="#ffffff", relief="solid", bd=1,
+                  padx=14, pady=4, cursor="hand2",
+                  command=lambda: pick("exit")).pack(side="left", padx=(8, 0))
+        tk.Button(row, text="取消", font=("Segoe UI", 9),
+                  bg="#3a4358", fg=FG, activebackground="#4a566e",
+                  activeforeground=FG, relief="solid", bd=1,
+                  padx=12, pady=4, cursor="hand2",
+                  command=dlg.destroy).pack(side="left", padx=(8, 0))
+        dlg.grab_set()
+        self.root.wait_window(dlg)
+        return result["choice"], remember_var.get()
 
     def hide_to_tray(self):
         self._save_geometry()
