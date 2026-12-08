@@ -1188,6 +1188,11 @@ class Bridge:
         res = None
         try:
             segs = c.get("segments") or []
+            try:
+                sizes = [len(x) for x in segs]
+                self.log("[标定] 分段样本数: " + str(sizes))
+            except Exception:
+                pass
             if len(segs) >= 5:
                 res = self._solve_axis_pairs(segs)
         except Exception:
@@ -1217,38 +1222,43 @@ class Bridge:
 
     @staticmethod
     def _solve_axis_pairs(segs):
-        """照 calibrate.py 的方法：平放定 U、左-右定竖直、抬-低定 N，F=U×N。"""
+        """成对动作法：平放定 U、左-右定竖直、抬-低定 N，F=U×N。"""
         if len(segs) < 5:
             return None
+
         def mean(seg):
             vals = [r for r in seg if len(r) >= 7]
-            if len(vals) < 15:
+            if len(vals) < 10:
                 return None
             return [sum(r[i] for r in vals) / len(vals) for i in range(7)]
-        flat, left, right, up, down = mean(segs[0]), mean(segs[1]), mean(segs[2]), mean(segs[3]), mean(segs[4])
+
+        flat, left, right, up, down = (mean(segs[i]) for i in range(5))
         if not all((flat, left, right, up, down)):
             return None
-        a = flat[1:4]
-        u_i = max(range(3), key=lambda k: abs(a[k]))
-        u_s = 1 if a[u_i] >= 0 else -1
-        vert = [left[4 + i] - right[4 + i] for i in range(3)]
-        v_i = max(range(3), key=lambda k: abs(vert[k]))
-        v_s = 1 if vert[v_i] >= 0 else -1
-        nod = [up[4 + i] - down[4 + i] for i in range(3)]
-        n_i = max(range(3), key=lambda k: abs(nod[k]))
-        n_s = 1 if nod[n_i] >= 0 else -1
-        if len({u_i, v_i, n_i}) < 3:
+
+        def pick(vec, used):
+            for idx in sorted(range(3), key=lambda k: abs(vec[k]), reverse=True):
+                if idx in used:
+                    continue
+                if abs(vec[idx]) < 20.0:      # 几乎没幅度才算不足
+                    return None
+                return idx, (1 if vec[idx] >= 0 else -1)
             return None
-        U = [0.0, 0.0, 0.0]; U[u_i] = u_s
-        N = [0.0, 0.0, 0.0]; N[n_i] = n_s
-        F = [U[1] * N[2] - U[2] * N[1],
-             U[2] * N[0] - U[0] * N[2],
-             U[0] * N[1] - U[1] * N[0]]
-        f_i = max(range(3), key=lambda k: abs(F[k]))
-        f_s = 1 if F[f_i] >= 0 else -1
+
+        u = pick(flat[1:4], set())
+        n = pick([up[4 + i] - down[4 + i] for i in range(3)], {u[0]} if u else set())
+        v = pick([left[4 + i] - right[4 + i] for i in range(3)],
+                 {u[0], n[0]} if u and n else set())
+        if not u or not n or not v:
+            return None
+        u_i, u_s = u
+        n_i, n_s = n
+        v_i, v_s = v
+        F = [0.0, 0.0, 0.0]
+        F[v_i] = v_s
         sign = [0, 0, 0]
         order = [0, 0, 0]
-        for out_i, (coef, idx) in enumerate([(n_s, n_i), (-u_s, u_i), (f_s, f_i)]):
+        for out_i, (coef, idx) in enumerate([(n_s, n_i), (-u_s, u_i), (v_s, v_i)]):
             sign[idx] = coef
             order[out_i] = idx
         return order, sign
