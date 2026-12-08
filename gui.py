@@ -473,17 +473,12 @@ class App:
         b1.pack(side="left")
         Tooltip(b1, "把当前槽位这台手柄的参数恢复默认")
 
-        acard = tk.Frame(self.root, bg=CARD)
-        acard.grid_columnconfigure(0, minsize=140)
-        acard.grid_columnconfigure(1, minsize=300)
-        acard.grid_columnconfigure(2, minsize=40)
-        acard.pack(fill="x", padx=20, pady=(0, 8))
-        axrow = tk.Frame(acard, bg=CARD)
-        tk.Label(acard, text="以下选项仅在体感的运动有问题时调节，如果使用正常请不要乱动，否则反而会有问题。",
+        axrow = tk.Frame(card, bg=CARD)
+        tk.Label(card, text="以下选项仅在体感的运动有问题时调节，如果使用正常请不要乱动，否则反而会有问题。",
                  font=("Segoe UI", 9, "bold"), fg="#f5c542", bg=CARD,
                  anchor="w", justify="left", wraplength=720).grid(
-                     row=0, column=0, columnspan=3, sticky="w", padx=14, pady=(10, 2))
-        axrow.grid(row=1, column=0, columnspan=3, sticky="w", padx=14, pady=(2, 4))
+                     row=10, column=0, columnspan=3, sticky="w", padx=14, pady=(10, 2))
+        axrow.grid(row=11, column=0, columnspan=3, sticky="w", padx=14, pady=(2, 4))
         ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
                         bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
                         activeforeground="#ffffff", relief="solid", bd=1,
@@ -507,8 +502,8 @@ class App:
         for i, (key, label, lo, hi, step, dec) in enumerate([
                 ("lean_comp", "侧倾补偿", -0.5, 0.5, 0.01, 3),
                 ("yaw_comp", "左右补偿", -0.5, 0.5, 0.01, 3)]):
-            lf = tk.Frame(acard, bg=CARD)
-            lf.grid(row=2 + i, column=0, sticky="w", padx=(14, 6), pady=2)
+            lf = tk.Frame(card, bg=CARD)
+            lf.grid(row=12 + i, column=0, sticky="w", padx=(14, 6), pady=2)
             lf.configure(width=140, height=22)
             lf.grid_propagate(False)
             lf.pack_propagate(False)
@@ -520,15 +515,15 @@ class App:
             }
             self._info_badge(lf, _tips[key]).pack(side="left", padx=(5, 0))
             self.setting_ui[key] = self._gain_cell(
-                acard, 2 + i, 1, lambda v, k=key: self._apply_setting(k, v),
+                card, 2 + i, 1, lambda v, k=key: self._apply_setting(k, v),
                 slider_width=230, minv=lo, maxv=hi, step=step,
                 entry_width=5, initial=0.0, decimals=dec)
-            IconButton(acard, "↺", lambda k=key: self.reset_setting(k),
+            IconButton(card, "↺", lambda k=key: self.reset_setting(k),
                        tip="恢复这一项的默认值").grid(
-                           row=2 + i, column=2, sticky="w", padx=(10, 0), pady=2)
+                           row=12 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
-        self.calib_row = tk.Frame(acard, bg=CARD)
-        self.calib_row.grid(row=4, column=0, columnspan=3, sticky="w",
+        self.calib_row = tk.Frame(card, bg=CARD)
+        self.calib_row.grid(row=14, column=0, columnspan=3, sticky="w",
                             padx=14, pady=(8, 2))
         self.calib_btn = tk.Button(self.calib_row, text="🎯  自动校验量程",
                                    font=("Segoe UI", 9, "bold"),
@@ -540,8 +535,8 @@ class App:
         self.calib_btn.pack(side="left")
         self._info_badge(self.calib_row, "按提示做三步测量，自动估算陀螺量程；只在转动异常时使用。").pack(side="left", padx=(6, 0))
         Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
-        lf = tk.Frame(acard, bg=CARD)
-        lf.grid(row=5, column=0, sticky="w", padx=(14, 6), pady=2)
+        lf = tk.Frame(card, bg=CARD)
+        lf.grid(row=15, column=0, sticky="w", padx=(14, 6), pady=2)
         lf.configure(width=140, height=22)
         lf.grid_propagate(False)
         lf.pack_propagate(False)
@@ -549,12 +544,12 @@ class App:
                  bg=CARD).pack(side="left")
         self._info_badge(lf, "陀螺仪换算比例，填错会让转动失真；北通用 1000，一般手柄 2000。").pack(side="left", padx=(5, 0))
         self.setting_ui["gyro_dps"] = self._gain_cell(
-            acard, 5, 1, lambda v: self._apply_setting("gyro_dps", v),
+            card, 15, 1, lambda v: self._apply_setting("gyro_dps", v),
             slider_width=230, minv=0.0, maxv=4000.0, step=100.0,
             entry_width=5, initial=0.0, decimals=0)
-        IconButton(acard, "↺", lambda: self.reset_setting("gyro_dps"),
+        IconButton(card, "↺", lambda: self.reset_setting("gyro_dps"),
                    tip="恢复这一项的默认值").grid(
-                       row=5, column=2, sticky="w", padx=(10, 0), pady=2)
+                       row=15, column=2, sticky="w", padx=(10, 0), pady=2)
 
         prow = 13
         pcard = tk.Frame(self.root, bg=CARD)
