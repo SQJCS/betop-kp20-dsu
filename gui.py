@@ -460,7 +460,7 @@ class App:
             "手柄方向正常时不需要动这两项。")
         badge.pack(side="left", padx=(8, 0))
         tk.Label(axrow, text="能用就不调节", font=("Segoe UI", 9, "bold"),
-                 fg=RED, bg=CARD).pack(side="left", padx=(6, 0))
+                 fg="#f5c542", bg=CARD).pack(side="left", padx=(6, 0))
 
         for i, (key, label, lo, hi, step, dec) in enumerate(specs):
             lf = tk.Frame(card, bg=CARD)
@@ -499,7 +499,7 @@ class App:
                                    command=self.start_gyro_calib)
         self.calib_btn.pack(side="left")
         tk.Label(self.calib_row, text="能用就不调节", font=("Segoe UI", 9, "bold"),
-                 fg=RED, bg=CARD).pack(side="left", padx=(6, 0))
+                 fg="#f5c542", bg=CARD).pack(side="left", padx=(6, 0))
         Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
 
         prow = 12
