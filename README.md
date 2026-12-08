@@ -341,7 +341,13 @@ python tools/imu_capture.py 5  # 只读抓 5 秒原始 IMU 到 captures/*.csv
 | 托盘图标不见了 | 任务栏右下角「^」里找；程序未退出（可在任务管理器确认 `SwitchBridge.exe`） |
 | 开机自启没生效 | 检查 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下是否有 `SwitchBridge` 项；或重新勾选一次 |
 
-## 更新记录（0.8.4）
+## 更新记录
+
+### 0.8.5
+
+- 构建排除 `numpy`，发布包体积从 66.7 MB 降到 42.2 MB（功能不变）
+
+### 0.8.4
 
 - **陀螺量程改为每设备可配**（`gyro_dps`）：通用默认 2000，北通鲲鹏20 内置 1000；
   修复“体感移动后停下，镜头还会自己回正/偏移”的问题
