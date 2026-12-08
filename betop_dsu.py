@@ -982,6 +982,25 @@ class Bridge:
             except OSError:
                 pass
 
+    def reset_device_calibration(self, key):
+        """清除轴向标定、两个补偿和量程，恢复内置默认。"""
+        entry = dict(self.devices.get(key) or {})
+        for k in ("axis_matrix", "axis_order", "axis_sign"):
+            entry.pop(k, None)
+        st = dict(entry.get("settings") or {})
+        for k in ("lean_comp", "yaw_comp", "gyro_dps"):
+            st[k] = 0.0
+        entry["settings"] = st
+        self.devices[key] = entry
+        with self.pads_lock:
+            for pad in self.pads:
+                if getattr(pad, "key", "") == key:
+                    pad.axis_matrix = None
+                    pad.axis_order = None
+                    pad.axis_sign = None
+                    break
+        return True
+
     def reseed_device_defaults(self, key):
         entry = dict(self.devices.get(key) or {})
         st = dict(entry.get("settings") or {})

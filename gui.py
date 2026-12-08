@@ -552,6 +552,16 @@ class App:
         IconButton(card, "↺", lambda: self.reset_setting("gyro_dps"),
                    tip="恢复这一项的默认值").grid(
                        row=12, column=2, sticky="w", padx=(10, 0), pady=2)
+        crow = tk.Frame(card, bg=CARD)
+        crow.grid(row=13, column=0, columnspan=3, sticky="w", padx=14, pady=(8, 10))
+        cb = tk.Button(crow, text="重置本设备全部校准", font=("Segoe UI", 9),
+                       bg="#3a4358", fg=FG, activebackground="#4a566e",
+                       activeforeground=FG, relief="solid", bd=1,
+                       highlightthickness=1, highlightbackground="#5a6f8a",
+                       padx=10, pady=3, cursor="hand2",
+                       command=self.reset_all_calibration)
+        cb.pack(side="left")
+        Tooltip(cb, "清除自动标定轴向、侧倾/左右补偿和陀螺量程，恢复内置默认")
 
         prow = 13
         pcard = tk.Frame(self.root, bg=CARD)
@@ -1333,6 +1343,16 @@ class App:
 
     def _refresh_axis_label(self):
         pass
+
+    def reset_all_calibration(self):
+        dev = self._ensure_active_pad()
+        if not dev:
+            return
+        self.bridge.reset_device_calibration(dev)
+        self._mark_preset_dirty()
+        self.refresh_setting_ui()
+        self._append_orange("[校准] 已重置本设备的轴向、补偿和量程")
+        self._flash("已重置全部校准")
 
     def reset_axis(self):
         dev = self._active_key()
