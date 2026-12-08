@@ -5,7 +5,7 @@
 > 如果你不接受 AI 生成的代码，请忽略此项目。
 
 把 **Switch 模式手柄**自带的陀螺仪/加速度计，通过 **DSU（Cemuhook）协议**
-提供给游戏和模拟器。已在 **北通鲲鹏20（绝尘白）+ [SavageWind Recomp 0.7.0-beta.1](https://github.com/Revivedx/SavageWindRecomp/releases/tag/v0.7.0-beta.1)**
+提供给游戏和模拟器。已在 **北通鲲鹏20（绝尘白）+ [SavageWind Recomp 0.7.0-beta.1](https://github.com/Revivedx/SavageWindRecomp)**
 上完整验证，同时适用于其他会发 Switch `0x30` 报文的手柄，以及其他支持 DSU 的客户端。
 
 ## 支持范围
@@ -65,7 +65,7 @@
 
 | 设备 | 连接方式 | VID:PID | 状态 |
 |---|---|---|---|
-| 北通鲲鹏20（绝尘白） | NS 模式接收器（`BTP-KP20D NS DONGLE`） | `057E:2009` | ✅ 完整验证：[SavageWind 0.7.0-beta.1](https://github.com/Revivedx/SavageWindRecomp/releases/tag/v0.7.0-beta.1) 下左右 / 上下 / 灵敏度均正常 |
+| 北通鲲鹏20（绝尘白） | NS 模式接收器（`BTP-KP20D NS DONGLE`） | `057E:2009` | ✅ 完整验证：[SavageWind 0.7.0-beta.1](https://github.com/Revivedx/SavageWindRecomp) 下左右 / 上下 / 灵敏度均正常 |
 | 莱仕达（蓝牙，`Wireless Gamepad`） | 蓝牙 HID | `057E:2009` | ✅ SDL 直接可用（无需本桥）；桥也能喂它 |
 
 对比两只手柄的实测差异，能解释为什么只有克隆接收器需要桥：
