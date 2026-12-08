@@ -1096,8 +1096,8 @@ class Bridge:
         eqs = []
         for i in range(3, len(pts) - 3):
             dt = pts[i + 3][0] - pts[i - 3][0]
-            if dt <= 0:
-                continue
+            if dt <= 0 or dt > 0.15:
+                continue  # 跳过跨采集空档的样本
             w = pts[i][2]
             if math.sqrt(w[0] ** 2 + w[1] ** 2 + w[2] ** 2) > 15000:
                 continue
@@ -1194,6 +1194,7 @@ class Bridge:
                         pad.axis_matrix = matrix
                         break
             ok = True
+            self.log("[标定] 轴向矩阵: " + str([[round(v, 2) for v in row] for row in matrix]))
         if done:
             try:
                 done(ok)
