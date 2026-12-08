@@ -1314,6 +1314,7 @@ class App:
             return
         for key, default in Bridge.DEVICE_DEFAULTS.items():
             self.bridge.set_device_setting(dev, key, default)
+        self.bridge.reseed_device_defaults(dev)
         self._mark_preset_dirty()
         self.refresh_setting_ui()
         self._mark_preset_dirty()

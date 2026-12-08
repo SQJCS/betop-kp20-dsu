@@ -768,6 +768,15 @@ class Bridge:
             pad.axis_matrix = _e.get("axis_matrix")
             pad.axis_order = _e.get("axis_order")
             pad.axis_sign = _e.get("axis_sign")
+            st = dict(_e.get("settings") or {})
+            if "lean_comp" not in st:
+                st["lean_comp"] = float(cfg.get("lean_comp", 0.0))
+            if "gyro_dps" not in st:
+                st["gyro_dps"] = float(cfg.get("gyro_dps", 2000.0))
+            if st != (_e.get("settings") or {}):
+                _e = dict(_e)
+                _e["settings"] = st
+                self.devices[pad.key] = _e
             if prof:
                 try:
                     pad.profile_mtime = os.path.getmtime(prof)
@@ -973,15 +982,20 @@ class Bridge:
             except OSError:
                 pass
 
-    def effective_lean_comp(self, key):
-        val = float(((self.devices.get(key) or {}).get("settings") or {}).get("lean_comp") or 0.0)
-        if val:
-            return val
+    def reseed_device_defaults(self, key):
+        entry = dict(self.devices.get(key) or {})
+        st = dict(entry.get("settings") or {})
         with self.pads_lock:
             for pad in self.pads:
                 if getattr(pad, "key", "") == key:
-                    return float(pad.cfg.get("lean_comp", 0.0))
-        return 0.0
+                    st["lean_comp"] = float(pad.cfg.get("lean_comp", 0.0))
+                    st["gyro_dps"] = float(pad.cfg.get("gyro_dps", 2000.0))
+                    break
+        entry["settings"] = st
+        self.devices[key] = entry
+
+    def effective_lean_comp(self, key):
+        return float(((self.devices.get(key) or {}).get("settings") or {}).get("lean_comp") or 0.0)
 
     def effective_gyro_dps(self, key):
         val = float(((self.devices.get(key) or {}).get("settings") or {}).get("gyro_dps") or 0.0)
@@ -1017,6 +1031,12 @@ class Bridge:
         for key in keys:
             entry = dict(self.devices.get(key) or {})
             entry["settings"] = dict(self.DEVICE_DEFAULTS)
+            with self.pads_lock:
+                for pad in self.pads:
+                    if getattr(pad, "key", "") == key:
+                        entry["settings"]["lean_comp"] = float(pad.cfg.get("lean_comp", 0.0))
+                        entry["settings"]["gyro_dps"] = float(pad.cfg.get("gyro_dps", 2000.0))
+                        break
             entry.pop("axis_matrix", None)
             self.devices[key] = entry
         if keys:
@@ -1852,7 +1872,7 @@ class Bridge:
         gyro[yaw_idx] *= float(c.get("yaw_gain", 1.0))
         gyro[0] *= float(c.get("pitch_gain", 1.0))
 
-        lc = float(sc.get("lean_comp", 0.0)) or float(c.get("lean_comp", 0.0))
+        lc = float(sc.get("lean_comp", 0.0))
         if lc:
             gyro[1] -= lc * gyro[2]
 
