@@ -542,9 +542,9 @@ class App:
         Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
         lf = tk.Frame(acard, bg=CARD)
         lf.grid(row=5, column=0, sticky="w", padx=(14, 6), pady=2)
-            lf.configure(width=140, height=22)
-            lf.grid_propagate(False)
-            lf.pack_propagate(False)
+        lf.configure(width=140, height=22)
+        lf.grid_propagate(False)
+        lf.pack_propagate(False)
         tk.Label(lf, text="陀螺量程 °/s", font=("Segoe UI", 9), fg=MUTED,
                  bg=CARD).pack(side="left")
         self._info_badge(lf, "陀螺仪换算比例，填错会让转动失真；北通用 1000，一般手柄 2000。").pack(side="left", padx=(5, 0))
