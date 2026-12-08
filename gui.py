@@ -375,7 +375,8 @@ class App:
                  fg=MUTED, bg=BG).pack(anchor="w")
 
         card = tk.Frame(self.root, bg=CARD)
-        card.grid_columnconfigure(0, minsize=118)
+        card.grid_columnconfigure(0, minsize=140)
+        card.grid_columnconfigure(1, minsize=300)
         card.pack(fill="x", padx=20, pady=8)
         self.state_lbl = tk.Label(card, text="● 已停止", font=("Segoe UI", 11, "bold"),
                                   fg=RED, bg=CARD, anchor="w")
@@ -399,7 +400,7 @@ class App:
                        padx=12, pady=3, cursor="hand2", command=self.reset_every_slot)
         b2.pack(side="left", padx=(18, 0))
         Tooltip(b2, "把所有已连接手柄的参数恢复默认")
-        card.grid_columnconfigure(3, weight=1)
+        card.grid_columnconfigure(3, weight=0)
         devrow = tk.Frame(card, bg=CARD)
         devrow.grid(row=2, column=0, columnspan=4, sticky="w",
                     padx=(14, 6), pady=(2, 4))
@@ -469,7 +470,8 @@ class App:
         Tooltip(b1, "把当前槽位这台手柄的参数恢复默认")
 
         acard = tk.Frame(self.root, bg=CARD)
-        acard.grid_columnconfigure(0, minsize=118)
+        acard.grid_columnconfigure(0, minsize=140)
+        acard.grid_columnconfigure(1, minsize=300)
         acard.pack(fill="x", padx=20, pady=(0, 8))
         axrow = tk.Frame(acard, bg=CARD)
         tk.Label(acard, text="以下选项仅在体感的运动有问题时调节，如果使用正常请不要乱动，否则反而会有问题。",
