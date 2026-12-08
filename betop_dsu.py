@@ -656,6 +656,8 @@ class Pad:
         self.cfg = {}
         self.profile_path = None
         self.axis_matrix = None
+        self.axis_order = None
+        self.axis_sign = None
         self.profile_mtime = 0.0
         self.thread = None
         self.active = True
@@ -762,7 +764,10 @@ class Bridge:
             pad.dev = dev
             pad.cfg = cfg
             pad.profile_path = prof
-            pad.axis_matrix = ((self.devices.get(pad.key) or {}).get("axis_matrix")) if self.devices else None
+            _e = (self.devices.get(pad.key) or {}) if self.devices else {}
+            pad.axis_matrix = _e.get("axis_matrix")
+            pad.axis_order = _e.get("axis_order")
+            pad.axis_sign = _e.get("axis_sign")
             if prof:
                 try:
                     pad.profile_mtime = os.path.getmtime(prof)
@@ -1183,24 +1188,27 @@ class Bridge:
         res = None
         try:
             segs = c.get("segments") or []
-            if len(segs) >= 2:
-                res = self._solve_axis_directed(segs[0], segs[1])
+            if len(segs) >= 5:
+                res = self._solve_axis_pairs(segs)
         except Exception:
             res = None
         ok = False
         if res:
-            matrix, _dps = res          # 只取轴向，不改量程
-            matrix = [[float(v) for v in row] for row in matrix]
+            order, sign = res
             entry = dict(self.devices.get(key) or {})
-            entry["axis_matrix"] = matrix
+            entry["axis_order"] = [int(v) for v in order]
+            entry["axis_sign"] = [int(v) for v in sign]
+            entry.pop("axis_matrix", None)
             self.devices[key] = entry
             with self.pads_lock:
                 for pad in self.pads:
                     if getattr(pad, "key", "") == key:
-                        pad.axis_matrix = matrix
+                        pad.axis_order = [int(v) for v in order]
+                        pad.axis_sign = [int(v) for v in sign]
+                        pad.axis_matrix = None
                         break
             ok = True
-            self.log("[标定] 轴向矩阵: " + str([[round(v, 2) for v in row] for row in matrix]))
+            self.log("[标定] axis_order=%s axis_sign=%s" % (order, sign))
         if done:
             try:
                 done(ok)
@@ -1208,49 +1216,42 @@ class Bridge:
                 pass
 
     @staticmethod
-    def _solve_axis_directed(seg1, seg2):
-        """用“抬头”“左转”两个方向动作定轴：X=pitch，Z=yaw，Y 右手系推出。"""
-        def axis_of(seg):
+    def _solve_axis_pairs(segs):
+        """照 calibrate.py 的方法：平放定 U、左-右定竖直、抬-低定 N，F=U×N。"""
+        if len(segs) < 5:
+            return None
+        def mean(seg):
             vals = [r for r in seg if len(r) >= 7]
-            if len(vals) < 30:
+            if len(vals) < 15:
                 return None
-            rms = []
-            for i in range(3):
-                vals_i = [r[4 + i] for r in vals]
-                rms.append((sum(v * v for v in vals_i) / len(vals_i)) ** 0.5)
-            dom = max(range(3), key=lambda i: rms[i])
-            if rms[dom] < 80.0:
-                return None
-            col = [r[4 + dom] for r in vals]
-            skew = sum(v * v * v for v in col)
-            if abs(skew) < 1e-6:
-                peak = max(col, key=abs)
-                sign = 1.0 if peak > 0 else -1.0
-            else:
-                sign = 1.0 if skew > 0 else -1.0
-            return dom, sign
-
-        a1 = axis_of(seg1)
-        a2 = axis_of(seg2)
-        if not a1 or not a2:
+            return [sum(r[i] for r in vals) / len(vals) for i in range(7)]
+        flat, left, right, up, down = mean(segs[0]), mean(segs[1]), mean(segs[2]), mean(segs[3]), mean(segs[4])
+        if not all((flat, left, right, up, down)):
             return None
-        i1, s1 = a1
-        i2, s2 = a2
-        if i1 == i2:
+        a = flat[1:4]
+        u_i = max(range(3), key=lambda k: abs(a[k]))
+        u_s = 1 if a[u_i] >= 0 else -1
+        vert = [left[4 + i] - right[4 + i] for i in range(3)]
+        v_i = max(range(3), key=lambda k: abs(vert[k]))
+        v_s = 1 if vert[v_i] >= 0 else -1
+        nod = [up[4 + i] - down[4 + i] for i in range(3)]
+        n_i = max(range(3), key=lambda k: abs(nod[k]))
+        n_s = 1 if nod[n_i] >= 0 else -1
+        if len({u_i, v_i, n_i}) < 3:
             return None
-        X = [0.0, 0.0, 0.0]
-        X[i1] = s1
-        Z = [0.0, 0.0, 0.0]
-        Z[i2] = s2
-        Y = [Z[1] * X[2] - Z[2] * X[1],
-             Z[2] * X[0] - Z[0] * X[2],
-             Z[0] * X[1] - Z[1] * X[0]]
-        det = (X[0] * (Y[1] * Z[2] - Y[2] * Z[1])
-               - Y[0] * (X[1] * Z[2] - X[2] * Z[1])
-               + Z[0] * (X[1] * Y[2] - X[2] * Y[1]))
-        if det < 0:
-            return None
-        return [X, Y, Z], None
+        U = [0.0, 0.0, 0.0]; U[u_i] = u_s
+        N = [0.0, 0.0, 0.0]; N[n_i] = n_s
+        F = [U[1] * N[2] - U[2] * N[1],
+             U[2] * N[0] - U[0] * N[2],
+             U[0] * N[1] - U[1] * N[0]]
+        f_i = max(range(3), key=lambda k: abs(F[k]))
+        f_s = 1 if F[f_i] >= 0 else -1
+        sign = [0, 0, 0]
+        order = [0, 0, 0]
+        for out_i, (coef, idx) in enumerate([(n_s, n_i), (-u_s, u_i), (f_s, f_i)]):
+            sign[idx] = coef
+            order[out_i] = idx
+        return order, sign
 
     @staticmethod
     def _solve_axis_matrix(rows):
@@ -1332,14 +1333,32 @@ class Bridge:
                     pad.axis_matrix = None
                     break
         entry = dict(self.devices.get(key) or {})
-        if "axis_matrix" in entry:
-            entry.pop("axis_matrix", None)
+        changed = False
+        for k in ("axis_matrix", "axis_order", "axis_sign"):
+            if k in entry:
+                entry.pop(k, None)
+                changed = True
+        if changed:
             self.devices[key] = entry
             self._save_devices()
 
     def invert_axis_yaw(self, key):
         """左右反了时翻转 yaw 行，并按右手系重算 roll。"""
         entry = dict(self.devices.get(key) or {})
+        order = entry.get("axis_order")
+        sign = entry.get("axis_sign")
+        if order and sign:
+            idx = order[1]
+            sign = list(sign)
+            sign[idx] = -sign[idx]
+            entry["axis_sign"] = sign
+            self.devices[key] = entry
+            with self.pads_lock:
+                for pad in self.pads:
+                    if getattr(pad, "key", "") == key:
+                        pad.axis_sign = sign
+                        break
+            return True
         m = entry.get("axis_matrix")
         if not m:
             return False
@@ -1706,10 +1725,14 @@ class Bridge:
         else:
             accel = [ax * SW_ACCEL_G, ay * SW_ACCEL_G, az * SW_ACCEL_G]
             gyro = [gx * dps, gy * dps, gz * dps]
-            accel = [accel[i] * c["accel_sign"][i] for i in range(3)]
-            gyro = [gyro[i] * c["gyro_sign"][i] for i in range(3)]
-            accel = [accel[i] for i in c["accel_order"]]
-            gyro = [gyro[i] for i in c["gyro_order"]]
+            o = getattr(pad, "axis_order", None) or c["accel_order"]
+            g = getattr(pad, "axis_order", None) or c["gyro_order"]
+            so = getattr(pad, "axis_sign", None) or c["accel_sign"]
+            sg = getattr(pad, "axis_sign", None) or c["gyro_sign"]
+            accel = [accel[i] * so[i] for i in range(3)]
+            gyro = [gyro[i] * sg[i] for i in range(3)]
+            accel = [accel[i] for i in o]
+            gyro = [gyro[i] for i in g]
 
         # 陀螺仪零偏：先用连续静止帧求平均，之后只在很慢时才微调
         acc_mag = math.sqrt(accel[0] ** 2 + accel[1] ** 2 + accel[2] ** 2)
@@ -1743,7 +1766,7 @@ class Bridge:
             gyro[1] = gy * cz - gz * sz
             gyro[2] = gy * sz + gz * cz
 
-        yaw_idx = 2 if matrix else 1
+        yaw_idx = 1
         gyro[yaw_idx] *= float(c.get("yaw_gain", 1.0))
         gyro[0] *= float(c.get("pitch_gain", 1.0))
 

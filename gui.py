@@ -1125,9 +1125,12 @@ class App:
             return
         ok = messagebox.askokcancel(
             "自动标定轴向",
-            "接下来分两步标定，每步 10 秒，请慢而稳：\n\n"
-            "① 抬头：手柄正面朝上，前端向上抬（像抬头），再回中，重复\n"
-            "② 左转：保持手柄正面朝上，绕竖直轴向左转（像转身看左边），不要侧倾\n\n"
+            "接下来分五步，请按提示做，慢而稳：\n\n"
+            "① 平放桌面，保持静止（2 秒）\n"
+            "② 原地反复向左转（6 秒）\n"
+            "③ 原地反复向右转（6 秒）\n"
+            "④ 反复抬头（前端向上）（5 秒）\n"
+            "⑤ 反复低头（前端向下）（5 秒）\n\n"
             "请跟着下面的日志输出栏的蓝色文字操作。",
             parent=self.root)
         if not ok:
@@ -1137,8 +1140,11 @@ class App:
         self.bridge.start_gyro_calib(dev)
         self._calib_dev = dev
         self._axis_phases = [
-            ("pitch", "请只做【缓慢抬头】：手柄正面朝上，前端向上抬，再回中，重复；等待5秒后开始，持续10秒"),
-            ("yaw", "请只做【缓慢向左转身】：保持正面朝上，绕竖直轴向左转（像转身看左边），不要侧倾；等待5秒后开始，持续10秒"),
+            ("flat", "请将手柄平放在桌面上（按键朝上），保持完全静止", 3, 2),
+            ("left", "请保持平放，原地反复向左转，再回正", 5, 6),
+            ("right", "请保持平放，原地反复向右转，再回正", 5, 6),
+            ("up", "请反复抬头（前端向上），再回正", 5, 5),
+            ("down", "请反复低头（前端向下），再回正", 5, 5),
         ]
         self._axis_step(0)
 
@@ -1149,10 +1155,10 @@ class App:
             self._append_orange("[标定] 正在计算轴向…")
             self.bridge.finish_axis_calib(self._calib_dev, self._on_axis_done)
             return
-        _axis, prompt = self._axis_phases[idx]
+        _k, prompt, prep, secs = self._axis_phases[idx]
         self._append_orange("[标定] " + prompt)
         self._append_orange("[标定] 准备：", end="")
-        self._axis_wait(5, idx)
+        self._axis_wait(prep, idx)
 
     def _axis_wait(self, n, idx):
         if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
@@ -1163,8 +1169,9 @@ class App:
         else:
             self._append_orange("", end="\n")
             self._append_orange("[标定] 开始：", end="")
-            self.bridge.calib_capture(self._calib_dev, 10.0)
-            self._axis_count(10, idx)
+            secs = self._axis_phases[idx][3]
+            self.bridge.calib_capture(self._calib_dev, float(secs))
+            self._axis_count(secs, idx)
 
     def _axis_count(self, n, idx):
         if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
