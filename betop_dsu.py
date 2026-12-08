@@ -889,12 +889,17 @@ class Bridge:
     def _save_devices(self):
         if not self.devices_path or not self.devices:
             return
+        tmp = self.devices_path + ".tmp"
         try:
-            with open(self.devices_path, "w", encoding="utf-8") as f:
+            with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self.devices, f, ensure_ascii=False, indent=2)
                 f.write("\n")
+            os.replace(tmp, self.devices_path)
         except OSError:
-            pass
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
 
     def set_device_setting(self, key, name, value):
         if not key or name not in self.DEVICE_RANGES:

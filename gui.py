@@ -5,6 +5,7 @@
 把手柄的硬件 IMU 通过 DSU(Cemuhook) 协议提供给游戏/模拟器。
 界面只负责开关和状态展示，真正的协议逻辑在 betop_dsu.py。
 """
+import ctypes
 import logging
 import logging.handlers
 import os
@@ -57,8 +58,47 @@ def log_path():
     return os.path.join(data_dir(), "switchbridge.log")
 
 
+_MUTEX = None
+
+
+def acquire_single_instance():
+    """创建命名互斥体；已有实例时返回 False。"""
+    global _MUTEX
+    try:
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateMutexW.restype = ctypes.c_void_p
+        k32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
+        _MUTEX = k32.CreateMutexW(None, False, "Local\\SwitchBridge_SingleInstance")
+        return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
+    except Exception:
+        return True
+
+
+class SafeRotatingFileHandler(logging.handlers.RotatingFileHandler):
+    """轮转失败（文件被占用）时截断当前文件，避免无限增长。"""
+
+    def doRollover(self):
+        try:
+            super().doRollover()
+        except OSError:
+            try:
+                if self.stream:
+                    self.stream.close()
+                    self.stream = None
+                self.stream = open(self.baseFilename, "w", encoding=self.encoding)
+                self.stream.write("[日志] 轮转失败，已截断\n")
+                self.stream.flush()
+            except OSError:
+                pass
+
+
 def setup_logging():
-    handler = logging.handlers.RotatingFileHandler(
+    try:
+        if os.path.getsize(log_path()) > 8_000_000:
+            open(log_path(), "w", encoding="utf-8").close()
+    except OSError:
+        pass
+    handler = SafeRotatingFileHandler(
         log_path(), maxBytes=1_000_000, backupCount=3, encoding="utf-8")
     handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
     root = logging.getLogger()
@@ -749,6 +789,12 @@ class App:
     def _append(self, line):
         self.log.configure(state="normal")
         self.log.insert("end", line + "\n")
+        try:
+            lines = int(self.log.index("end-1c").split(".")[0])
+            if lines > 500:
+                self.log.delete("1.0", "%d.0" % (lines - 500))
+        except Exception:
+            pass
         self.log.see("end")
         self.log.configure(state="disabled")
 
@@ -899,6 +945,13 @@ def main():
     except Exception:
         pass
     ensure_files()
+    if not acquire_single_instance():
+        if "--autostart" not in sys.argv:
+            try:
+                messagebox.showinfo(APP_NAME, "SwitchBridge 已经在运行（见托盘图标）。")
+            except Exception:
+                pass
+        return
     setup_logging()
     logging.info("SwitchBridge %s 启动 (frozen=%s, python=%s)",
                  APP_VER, getattr(sys, "frozen", False), sys.version.split()[0])
