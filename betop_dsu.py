@@ -698,6 +698,7 @@ class Bridge:
         self.devices_path = (os.path.join(os.path.dirname(cfg_path), "devices.json")
                              if cfg_path else "")
         self.devices = read_cfg(self.devices_path) if self.devices_path else {}
+        self.calibrations = {}   # key -> 自动量程校验采集状态
         # 清掉早期版本用完整设备路径做键的条目
         bad = [k for k in list(self.devices) if k.startswith("\\\\?\\hid")]
         for k in bad:
@@ -866,6 +867,8 @@ class Bridge:
                 pad.state = d
                 pad.last = time.perf_counter()
                 pad.frames += 1
+            if getattr(pad, "key", "") in self.calibrations:
+                self._calib_feed(pad, d)
 
     def send_init(self, dev):
         """参考 yuzu 的 Switch 手柄初始化序列(仅 --init 时使用)。"""
@@ -984,6 +987,147 @@ class Bridge:
             self._save_devices()
             self.log(f"已重置 {len(keys)} 台设备的参数")
         return keys
+
+    # ---------------------------------------------------------------- 自动量程校验
+    def start_gyro_calib(self, key, seconds=15.0, done=None):
+        """开始采集原始 IMU，用于自动估算陀螺满量程。"""
+        self.calibrations[key] = {
+            "t0": time.perf_counter(), "seconds": float(seconds),
+            "rows": [], "last": 0.0, "done": done,
+        }
+
+    def _calib_feed(self, pad, d):
+        key = getattr(pad, "key", "")
+        c = self.calibrations.get(key)
+        if not c:
+            return
+        now = time.perf_counter()
+        if c["last"] and now - c["last"] < 0.012:
+            return
+        c["last"] = now
+        ax, ay, az, gx, gy, gz = d["imu"][0]
+        c["rows"].append((now - c["t0"], ax, ay, az, gx, gy, gz))
+        if now - c["t0"] < c["seconds"]:
+            return
+        self.calibrations.pop(key, None)
+        dps = None
+        try:
+            dps = self._solve_gyro_scale(c["rows"])
+        except Exception:
+            dps = None
+        if dps:
+            # 合理性保护：与当前有效量程偏差过大则不采用
+            base = float(((self.devices.get(key) or {}).get("settings") or {}).get("gyro_dps") or 0.0)
+            if base <= 0:
+                base = float(getattr(pad, "cfg", {}).get("gyro_dps", 2000.0))
+            if base and not (0.75 * base <= dps <= 1.33 * base):
+                dps = None
+        if dps:
+            self.set_device_setting(key, "gyro_dps", dps)
+        if c.get("done"):
+            try:
+                c["done"](dps)
+            except Exception:
+                pass
+
+    @staticmethod
+    def _solve_gyro_scale(rows):
+        """解 dg/dt = g x (s*R*w)，返回满量程 °/s（取整到 50）。"""
+        pts = []
+        for r in rows:
+            _, ax, ay, az, gx, gy, gz = r
+            n = math.sqrt(ax * ax + ay * ay + az * az)
+            if not (3000.0 < n < 4500.0):
+                continue
+            pts.append((r[0], (ax / n, ay / n, az / n), (gx, gy, gz)))
+        if len(pts) < 100:
+            return None
+        # 5 点平滑重力方向
+        gs = []
+        for i in range(len(pts)):
+            lo, hi = max(0, i - 2), min(len(pts), i + 3)
+            sx = sum(p[1][0] for p in pts[lo:hi])
+            sy = sum(p[1][1] for p in pts[lo:hi])
+            sz = sum(p[1][2] for p in pts[lo:hi])
+            n = math.sqrt(sx * sx + sy * sy + sz * sz) or 1.0
+            gs.append((sx / n, sy / n, sz / n))
+        eqs = []
+        for i in range(3, len(pts) - 3):
+            dt = pts[i + 3][0] - pts[i - 3][0]
+            if dt <= 0:
+                continue
+            w = pts[i][2]
+            if math.sqrt(w[0] ** 2 + w[1] ** 2 + w[2] ** 2) > 15000:
+                continue
+            g = gs[i]
+            dg = ((gs[i + 3][0] - gs[i - 3][0]) / dt,
+                  (gs[i + 3][1] - gs[i - 3][1]) / dt,
+                  (gs[i + 3][2] - gs[i - 3][2]) / dt)
+            if math.sqrt(dg[0] ** 2 + dg[1] ** 2 + dg[2] ** 2) < 0.15:
+                continue  # 重力几乎没变（例如纯转身），对求解无用
+            G = ((0.0, -g[2], g[1]), (g[2], 0.0, -g[0]), (-g[1], g[0], 0.0))
+            eqs.append((G, w, dg))
+        if len(eqs) < 60:
+            return None
+
+        def rotmat(rv):
+            th = math.sqrt(rv[0] ** 2 + rv[1] ** 2 + rv[2] ** 2)
+            if th < 1e-9:
+                return ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+            k = (rv[0] / th, rv[1] / th, rv[2] / th)
+            c, s = math.cos(th), math.sin(th)
+            v = 1 - c
+            return ((c + k[0] * k[0] * v, k[0] * k[1] * v - k[2] * s, k[0] * k[2] * v + k[1] * s),
+                    (k[1] * k[0] * v + k[2] * s, c + k[1] * k[1] * v, k[1] * k[2] * v - k[0] * s),
+                    (k[2] * k[0] * v - k[1] * s, k[2] * k[1] * v + k[0] * s, c + k[2] * k[2] * v))
+
+        def residual(p):
+            R = rotmat(p[:3])
+            out = []
+            for G, w, dg in eqs:
+                rw = [sum(R[i][j] * w[j] for j in range(3)) * p[3] for i in range(3)]
+                for i in range(3):
+                    pred = sum(G[i][k] * rw[k] for k in range(3))
+                    out.append(pred - dg[i])
+            return out
+
+        def solve4(A, b):
+            m = [row[:] + [b[i]] for i, row in enumerate(A)]
+            for col in range(4):
+                piv = max(range(col, 4), key=lambda r: abs(m[r][col]))
+                if abs(m[piv][col]) < 1e-12:
+                    return None
+                m[col], m[piv] = m[piv], m[col]
+                for r in range(col + 1, 4):
+                    f = m[r][col] / m[col][col]
+                    for cc in range(col, 5):
+                        m[r][cc] -= f * m[col][cc]
+            x = [0.0] * 4
+            for r in range(3, -1, -1):
+                x[r] = (m[r][4] - sum(m[r][cc] * x[cc] for cc in range(r + 1, 4))) / m[r][r]
+            return x
+
+        p = [0.0, 0.0, 0.0, 0.001]
+        for _ in range(25):
+            r0 = residual(p)
+            J = []
+            for k in range(4):
+                dp = [0.0] * 4
+                dp[k] = 1e-6 if k < 3 else 1e-7
+                r1 = residual([p[i] + dp[i] for i in range(4)])
+                J.append([(r1[i] - r0[i]) / dp[k] for i in range(len(r0))])
+            A = [[sum(J[a][i] * J[b][i] for i in range(len(r0))) for b in range(4)] for a in range(4)]
+            rhs = [-sum(J[a][i] * r0[i] for i in range(len(r0))) for a in range(4)]
+            step = solve4(A, rhs)
+            if not step:
+                break
+            p = [p[i] + 0.5 * step[i] for i in range(4)]
+            if sum(abs(s) for s in step) < 1e-9:
+                break
+        dps = p[3] * 32767.0 * (180.0 / math.pi)
+        if not (300.0 < dps < 6000.0):
+            return None
+        return float(int(round(dps / 50.0)) * 50)
 
     def set_device_alias(self, key, alias):
         if not key:
@@ -1490,11 +1634,6 @@ class Bridge:
                     self.push_clients(now)
                     if now - last_stat > 5.0:
                         last_stat = now
-                        with self.pads_lock:
-                            pads = list(self.pads)
-                        pcs = ", ".join(
-                            f"{p.slot + 1}:{p.product or '?'}" for p in pads) or "无"
-                        self.log(f"手柄={len(pads)} [{pcs}] 客户端={len(self.clients)}")
                         self.reload_cfg()
         finally:
             if timer_raised:
@@ -1580,7 +1719,7 @@ class Bridge:
             game = self.client_game(addr)
             prev = self.clients.get(addr)
             self.clients[addr] = (slot, time.perf_counter(), game)
-            if self.verbose or prev is None or prev[2] != game:
+            if self.verbose:
                 self.log(f"订阅体感 <- {addr} slot={slot} 游戏={game or '?'}")
 
     # ---------------- 生命周期 ----------------

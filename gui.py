@@ -22,7 +22,7 @@ from PIL import Image, ImageTk
 from betop_dsu import Bridge, DSU_PORT, load_cfg, mask_sensitive
 
 APP_NAME = "SwitchBridge"
-APP_VER = "0.8.2"
+APP_VER = "0.8.3"
 BG = "#10141f"
 CARD = "#181d2b"
 FG = "#e6ecf7"
@@ -453,6 +453,13 @@ class App:
                        padx=14, pady=3, cursor="hand2", command=self.reset_every_slot)
         b2.pack(side="left", padx=(8, 0))
         Tooltip(b2, "把所有已连接手柄的 6 项参数恢复默认")
+        b3 = tk.Button(rbrow, text="🎯  自动校验量程", font=("Segoe UI", 9, "bold"),
+                       bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
+                       activeforeground="#ffffff", relief="solid", bd=1,
+                       highlightthickness=1, highlightbackground="#5a6f8a",
+                       padx=14, pady=3, cursor="hand2", command=self.start_gyro_calib)
+        b3.pack(side="left", padx=(8, 0))
+        Tooltip(b3, "点击后随意转动手柄 15 秒，自动估算该手柄的陀螺满量程")
 
         prow = 11
         pframe = tk.Frame(card, bg=CARD)
@@ -652,6 +659,7 @@ class App:
         if value and self.bridge.load_preset(value):
             self.refresh_setting_ui()
             self._flash(f"已加载「{value}」")
+            self._append(f"[系统] 已加载方案: {value}")
 
     def _flash(self, text):
         text = text if len(text) <= 16 else text[:15] + "…"
@@ -718,6 +726,7 @@ class App:
             return
         self.bridge.set_device_alias(key, name)
         self._flash("已重命名" if name.strip() else "已恢复默认名")
+        self._append(f"[系统] 设备已重命名: {name.strip() or '默认'}")
 
     def rename_preset(self):
         name = self.preset_var.get()
@@ -732,6 +741,7 @@ class App:
             self.reload_presets()
             self.preset_var.set(new)
             self._flash(f"已重命名为「{new}」")
+            self._append(f"[系统] 方案已重命名为: {new}")
         else:
             messagebox.showwarning("重命名失败", "名字已存在或方案不存在",
                                    parent=self.root)
@@ -745,6 +755,7 @@ class App:
             self.preset_var.set("")
             self.reload_presets()
             self._flash("已删除")
+            self._append(f"[系统] 方案已删除: {name}")
 
     def _info_badge(self, parent, text):
         c = tk.Canvas(parent, width=16, height=16, bg=CARD,
@@ -753,6 +764,39 @@ class App:
         c.create_text(8, 8, text="?", fill=ACCENT, font=("Segoe UI", 8, "bold"))
         Tooltip(c, text)
         return c
+
+    def start_gyro_calib(self):
+        dev = self._active_key()
+        if not dev:
+            self._flash("该槽位没有手柄")
+            return
+        ok = messagebox.askokcancel(
+            "自动校验量程",
+            "接下来采集 15 秒，请按顺序、慢而稳地做：\n\n"
+            "① 抬头 / 低头        约 5 秒\n"
+            "② 左右侧倾（倒向一侧） 约 5 秒\n"
+            "③ 左右转身            约 5 秒\n\n"
+            "不要猛甩；点确定后立即开始。",
+            parent=self.root)
+        if not ok:
+            return
+        self._flash("校验中：① 抬头 / 低头 5 秒…")
+        self.root.after(5000, lambda: self._flash("校验中：② 左右侧倾 5 秒…"))
+        self.root.after(10000, lambda: self._flash("校验中：③ 左右转身 5 秒…"))
+        self.bridge.start_gyro_calib(dev, 15.0, self._on_calib_done)
+
+    def _on_calib_done(self, dps):
+        def finish():
+            if dps:
+                self.refresh_setting_ui()
+                self._flash("量程 ≈ %d °/s，已保存到该手柄" % dps)
+                self._append("[系统] 自动校验量程: %d °/s" % dps)
+            else:
+                self._flash("校验失败：数据不足或转动太少")
+        try:
+            self.after(0, finish)
+        except Exception:
+            finish()
 
     def reset_setting(self, key):
         default = Bridge.SLOT_DEFAULTS.get(key)
