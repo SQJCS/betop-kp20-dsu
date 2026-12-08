@@ -478,9 +478,10 @@ class App:
         Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
 
         prow = 11
-        pframe = tk.Frame(card, bg=CARD)
-        pframe.grid(row=prow + 1, column=0, columnspan=4, sticky="w",
-                    padx=(14, 6), pady=(8, 2))
+        pcard = tk.Frame(self.root, bg=CARD)
+        pcard.pack(fill="x", padx=20, pady=(0, 8))
+        pframe = tk.Frame(pcard, bg=CARD)
+        pframe.pack(anchor="w", padx=14, pady=10)
         axrow = tk.Frame(card, bg=CARD)
         axrow.grid(row=prow, column=0, columnspan=4, sticky="w",
                    padx=(14, 6), pady=(2, 8))
@@ -509,8 +510,8 @@ class App:
                  fg="#f5c542", bg=CARD).pack(side="left", padx=(6, 0))
         tk.Label(axrow, text="（会存进方案，并写入当前设备设置）",
                  font=("Segoe UI", 8), fg=MUTED, bg=CARD).pack(side="left", padx=(4, 0))
-        tk.Label(pframe, text="方案：", font=("Segoe UI", 9), fg=MUTED,
-                 bg=CARD).pack(side="left", padx=(0, 3))
+        tk.Label(pframe, text="方案：", font=("Segoe UI", 9, "bold"), fg=FG,
+                 bg=CARD).pack(side="left", padx=(0, 6))
         self.preset_var = tk.StringVar(value="")
         style = ttk.Style()
         style.configure("Preset.TCombobox", padding=(4, 4, 4, 4))
