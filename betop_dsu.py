@@ -1247,18 +1247,22 @@ class Bridge:
 
         u = pick(flat[1:4], set())
         n = pick([up[4 + i] - down[4 + i] for i in range(3)], {u[0]} if u else set())
-        v = pick([left[4 + i] - right[4 + i] for i in range(3)],
-                 {u[0], n[0]} if u and n else set())
-        if not u or not n or not v:
+        if not u or not n:
             return None
         u_i, u_s = u
         n_i, n_s = n
-        v_i, v_s = v
-        F = [0.0, 0.0, 0.0]
-        F[v_i] = v_s
+        U = [0.0, 0.0, 0.0]; U[u_i] = u_s
+        N = [0.0, 0.0, 0.0]; N[n_i] = n_s
+        F = [U[1] * N[2] - U[2] * N[1],
+             U[2] * N[0] - U[0] * N[2],
+             U[0] * N[1] - U[1] * N[0]]
+        f_i = max(range(3), key=lambda k: abs(F[k]))
+        if f_i in (u_i, n_i):
+            return None
+        f_s = 1 if F[f_i] >= 0 else -1
         sign = [0, 0, 0]
         order = [0, 0, 0]
-        for out_i, (coef, idx) in enumerate([(n_s, n_i), (-u_s, u_i), (v_s, v_i)]):
+        for out_i, (coef, idx) in enumerate([(n_s, n_i), (-u_s, u_i), (f_s, f_i)]):
             sign[idx] = coef
             order[out_i] = idx
         return order, sign
