@@ -463,7 +463,7 @@ class App:
         b1.pack(side="left")
         Tooltip(b1, "把当前槽位这台手柄的参数恢复默认")
         self.calib_row = tk.Frame(card, bg=CARD)
-        self.calib_row.grid(row=10, column=3, sticky="w", padx=(8, 0))
+        self.calib_row.grid(row=9, column=3, sticky="w", padx=(8, 0))
         self.calib_btn = tk.Button(self.calib_row, text="🎯  自动校验量程",
                                    font=("Segoe UI", 9, "bold"),
                                    bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
