@@ -53,3 +53,41 @@ jobs:
         with:
           files: dist/SwitchBridge-win64.zip
           generate_release_notes: true
+
+      - name: Publish to Gitee
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GITEE_TOKEN)) {
+            Write-Host "GITEE_TOKEN 未配置，跳过 Gitee 发布"
+            exit 0
+          }
+          $ErrorActionPreference = 'Stop'
+          $repo = 'SQJCS/betop-kp20-dsu'
+          $tag = $env:GITHUB_REF_NAME
+          $token = $env:GITEE_TOKEN
+          $api = "https://gitee.com/api/v5/repos/$repo"
+          $prerelease = $tag.Contains('-')
+          $payload = @{
+            access_token = $token
+            tag_name = $tag
+            name = "SwitchBridge $tag"
+            body = "由 GitHub Actions 自动构建并同步的发行版。"
+            prerelease = $prerelease
+            target_commitish = 'main'
+          } | ConvertTo-Json -Compress
+          $bytes = [Text.Encoding]::UTF8.GetBytes($payload)
+          try {
+            $rel = Invoke-RestMethod -Method Post -Uri "$api/releases" -ContentType 'application/json; charset=utf-8' -Body $bytes
+            Write-Host "Gitee 发行版已创建: id=$($rel.id)"
+          } catch {
+            Write-Host "创建失败，尝试查询已有发行版: $($_.Exception.Message)"
+            $rel = Invoke-RestMethod -Uri "$api/releases/tags/$tag`?access_token=$token"
+          }
+          $file = 'dist/SwitchBridge-win64.zip'
+          $out = curl.exe -sS -X POST "$api/releases/$($rel.id)/attach_files" --form-string "access_token=$token" -F "file=@$file"
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "Gitee 附件上传失败" }
+          Write-Host "Gitee 发行版已同步: https://gitee.com/$repo/releases/tag/$tag"
