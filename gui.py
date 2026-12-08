@@ -441,6 +441,11 @@ class App:
             lf.grid(row=3 + i, column=0, sticky="w", padx=(14, 6), pady=2)
             tk.Label(lf, text=label, font=("Segoe UI", 9), fg=MUTED,
                      bg=CARD).pack(side="left")
+            tips = {
+                "lean_comp": "左右侧倾时镜头会轻微左右转，就调这里；自动标定会写入一个值，可在此微调。",
+                "yaw_comp": "左右转身时画面会轻微上移，就调这里；自动标定会写入一个值，可在此微调。",
+            }
+            self._info_badge(lf, tips[key]).pack(side="left", padx=(5, 0))
             if key in tips:
                 badge = self._info_badge(lf, tips[key])
                 badge.pack(side="left", padx=(6, 0))
@@ -464,6 +469,7 @@ class App:
         Tooltip(b1, "把当前槽位这台手柄的参数恢复默认")
 
         acard = tk.Frame(self.root, bg=CARD)
+        acard.grid_columnconfigure(0, minsize=118)
         acard.pack(fill="x", padx=20, pady=(0, 8))
         axrow = tk.Frame(acard, bg=CARD)
         tk.Label(acard, text="以下选项仅在体感的运动有问题时调节，如果使用正常请不要乱动，否则反而会有问题。",
@@ -517,11 +523,13 @@ class App:
                                    padx=10, pady=2, cursor="hand2",
                                    command=self.start_gyro_calib)
         self.calib_btn.pack(side="left")
+        self._info_badge(self.calib_row, "按提示做三步测量，自动估算陀螺量程；只在转动异常时使用。").pack(side="left", padx=(6, 0))
         Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
         lf = tk.Frame(acard, bg=CARD)
         lf.grid(row=5, column=0, sticky="w", padx=(14, 6), pady=2)
         tk.Label(lf, text="陀螺量程 °/s", font=("Segoe UI", 9), fg=MUTED,
                  bg=CARD).pack(side="left")
+        self._info_badge(lf, tips["gyro_dps"]).pack(side="left", padx=(5, 0))
         self.setting_ui["gyro_dps"] = self._gain_cell(
             acard, 5, 1, lambda v: self._apply_setting("gyro_dps", v),
             slider_width=230, minv=0.0, maxv=4000.0, step=100.0,
