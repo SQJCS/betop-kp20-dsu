@@ -83,14 +83,14 @@ jobs:
           } | ConvertTo-Json -Compress
           $bytes = [Text.Encoding]::UTF8.GetBytes($payload)
           try {
-            $rel = Invoke-RestMethod -Method Post -Uri "$api/releases" -ContentType 'application/json; charset=utf-8' -Body $bytes
+            $rel = Invoke-RestMethod -Method Post -Uri "$api/releases" -ContentType 'application/json; charset=utf-8' -Body $bytes -TimeoutSec 60
             Write-Host "Gitee 发行版已创建: id=$($rel.id)"
           } catch {
             Write-Host "创建失败，尝试查询已有发行版: $($_.Exception.Message)"
-            $rel = Invoke-RestMethod -Uri "$api/releases/tags/$tag`?access_token=$token"
+            $rel = Invoke-RestMethod -Uri "$api/releases/tags/$tag`?access_token=$token" -TimeoutSec 60
           }
           $file = 'dist/SwitchBridge-win64.zip'
-          $out = curl.exe -sS -X POST "$api/releases/$($rel.id)/attach_files" --form-string "access_token=$token" -F "file=@$file"
-          Write-Host $out
-          if ($LASTEXITCODE -ne 0) { throw "Gitee 附件上传失败" }
+          $form = @{ access_token = $token; file = Get-Item $file }
+          $att = Invoke-RestMethod -Method Post -Uri "$api/releases/$($rel.id)/attach_files" -Form $form -TimeoutSec 300
+          Write-Host "附件已上传: $($att.browser_download_url)"
           Write-Host "Gitee 发行版已同步: https://gitee.com/$repo/releases/tag/$tag"
