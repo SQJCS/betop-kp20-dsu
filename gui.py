@@ -22,7 +22,7 @@ from PIL import Image, ImageTk
 from betop_dsu import Bridge, DSU_PORT, load_cfg, mask_sensitive
 
 APP_NAME = "SwitchBridge"
-APP_VER = "0.8.0"
+APP_VER = "0.8.1"
 BG = "#10141f"
 CARD = "#181d2b"
 FG = "#e6ecf7"

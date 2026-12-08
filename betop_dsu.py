@@ -655,6 +655,9 @@ class Pad:
         self.active = True
         self.born = time.perf_counter()
         self.smooth = None
+        self.bias = None
+        self.bias_sum = [0.0, 0.0, 0.0]
+        self.bias_n = 0
         self.key = ""
         self.lock = threading.Lock()
 
@@ -1310,9 +1313,29 @@ class Bridge:
         accel = [accel[i] for i in c["accel_order"]]
         gyro = [gyro[i] for i in c["gyro_order"]]
 
+        # 陀螺仪零偏：先用连续静止帧求平均，之后只在很慢时才微调
+        acc_mag = math.sqrt(accel[0] ** 2 + accel[1] ** 2 + accel[2] ** 2)
+        g_mag = math.sqrt(gyro[0] ** 2 + gyro[1] ** 2 + gyro[2] ** 2)
+        if 0.8 < acc_mag < 1.2:
+            with pad.lock:
+                if pad.bias is None:
+                    if g_mag < 8.0:
+                        pad.bias_sum = [pad.bias_sum[i] + gyro[i] for i in range(3)]
+                        pad.bias_n += 1
+                        if pad.bias_n >= 60:
+                            pad.bias = [pad.bias_sum[i] / pad.bias_n for i in range(3)]
+                elif g_mag < 2.0:
+                    pad.bias = [pad.bias[i] * 0.995 + gyro[i] * 0.005
+                                for i in range(3)]
+                bias = pad.bias
+        else:
+            bias = pad.bias
+        if bias is not None:
+            gyro = [gyro[i] - bias[i] for i in range(3)]
+
         sc = self.device_conf(getattr(pad, "key", ""))
 
-        # 姿势零点（按槽位）：把自然握持的角度当作水平
+        # 姿势零点：加速度和陀螺仪必须一起旋转，否则两个参考系不一致
         zero = float(sc["pitch_zero_deg"])
         if zero:
             th = math.radians(zero)
@@ -1320,6 +1343,9 @@ class Bridge:
             ay, az = accel[1], accel[2]
             accel[1] = ay * cz - az * sz
             accel[2] = ay * sz + az * cz
+            gy, gz = gyro[1], gyro[2]
+            gyro[1] = gy * cz - gz * sz
+            gyro[2] = gy * sz + gz * cz
 
         gyro[1] *= float(c.get("yaw_gain", 1.0))
         gyro[0] *= float(c.get("pitch_gain", 1.0))
