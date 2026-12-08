@@ -228,7 +228,7 @@ class Tooltip:
             pass
         tk.Label(self.tip, text=self.text, justify="left", bg="#1b2438",
                  fg=FG, bd=1, relief="solid", padx=8, pady=5,
-                 font=("Segoe UI", 9), wraplength=430).pack()
+                 font=("Segoe UI", 9), wraplength=560).pack()
 
     def hide(self, _event=None):
         if self.tip is not None:
