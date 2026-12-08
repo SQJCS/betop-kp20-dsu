@@ -1028,6 +1028,7 @@ class Bridge:
             return
         c["active"] = True
         c["end"] = time.perf_counter() + float(seconds)
+        c.setdefault("segments", []).append([])
 
     def finish_gyro_calib(self, key, done=None):
         c = self.calibrations.pop(key, None)
@@ -1070,7 +1071,10 @@ class Bridge:
             return
         c["last"] = now
         ax, ay, az, gx, gy, gz = d["imu"][0]
-        c["rows"].append((now - c["t0"], ax, ay, az, gx, gy, gz))
+        row = (now - c["t0"], ax, ay, az, gx, gy, gz)
+        c["rows"].append(row)
+        if c.get("segments"):
+            c["segments"][-1].append(row)
 
     @staticmethod
     def _solve_gyro_scale(rows):
@@ -1178,7 +1182,9 @@ class Bridge:
             return
         res = None
         try:
-            res = self._solve_axis_matrix(c["rows"])
+            segs = c.get("segments") or []
+            if len(segs) >= 2:
+                res = self._solve_axis_directed(segs[0], segs[1])
         except Exception:
             res = None
         ok = False
@@ -1200,6 +1206,43 @@ class Bridge:
                 done(ok)
             except Exception:
                 pass
+
+    @staticmethod
+    def _solve_axis_directed(seg1, seg2):
+        """用“抬头”“左转”两个单方向动作定轴：X=pitch，Z=yaw，Y 由右手系推出。"""
+        def mean_w(seg):
+            vals = [r for r in seg if len(r) >= 7]
+            if len(vals) < 30:
+                return None
+            return [sum(r[4 + i] for r in vals) / len(vals) for i in range(3)]
+
+        w1 = mean_w(seg1)
+        w2 = mean_w(seg2)
+        if not w1 or not w2:
+            return None
+        a1 = max(range(3), key=lambda i: abs(w1[i]))
+        a2 = max(range(3), key=lambda i: abs(w2[i]))
+        if a1 == a2:
+            return None
+        v1 = abs(w1[a1])
+        v2 = abs(w2[a2])
+        if v1 < 1e-6 or v2 < 1e-6:
+            return None
+        if sorted(abs(x) for x in w1)[-2] > 0.6 * v1 or sorted(abs(x) for x in w2)[-2] > 0.6 * v2:
+            return None
+        X = [0.0, 0.0, 0.0]
+        X[a1] = 1.0 if w1[a1] > 0 else -1.0
+        Z = [0.0, 0.0, 0.0]
+        Z[a2] = 1.0 if w2[a2] > 0 else -1.0
+        Y = [Z[1] * X[2] - Z[2] * X[1],
+             Z[2] * X[0] - Z[0] * X[2],
+             Z[0] * X[1] - Z[1] * X[0]]
+        det = (X[0] * (Y[1] * Z[2] - Y[2] * Z[1])
+               - Y[0] * (X[1] * Z[2] - X[2] * Z[1])
+               + Z[0] * (X[1] * Y[2] - X[2] * Y[1]))
+        if det < 0:
+            return None
+        return [X, Y, Z], None
 
     @staticmethod
     def _solve_axis_matrix(rows):
