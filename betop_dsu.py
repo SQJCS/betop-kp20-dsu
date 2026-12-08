@@ -1734,7 +1734,8 @@ class Bridge:
             gyro[1] = gy * cz - gz * sz
             gyro[2] = gy * sz + gz * cz
 
-        gyro[1] *= float(c.get("yaw_gain", 1.0))
+        yaw_idx = 2 if matrix else 1
+        gyro[yaw_idx] *= float(c.get("yaw_gain", 1.0))
         gyro[0] *= float(c.get("pitch_gain", 1.0))
 
         lean = float(c.get("lean_gain", 0.0))
@@ -1750,7 +1751,7 @@ class Bridge:
 
         # 槽位参数：灵敏度、上下分开增益、平滑（全部按槽位保存）
         gyro[0] *= float(sc["pitch_gain"])
-        gyro[1] *= float(sc["yaw_gain"])
+        gyro[yaw_idx] *= float(sc["yaw_gain"])
         if gyro[0] > 0:
             gyro[0] *= float(sc["pitch_up_gain"])
         else:
