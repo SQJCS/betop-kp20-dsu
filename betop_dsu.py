@@ -762,8 +762,7 @@ class Bridge:
             pad.dev = dev
             pad.cfg = cfg
             pad.profile_path = prof
-            pad.axis_matrix = (self.axis_models.get(model_key(ids, dev.product))
-                                or ((self.devices.get(pad.key) or {}).get("axis_matrix") if self.devices else None))
+            pad.axis_matrix = ((self.devices.get(pad.key) or {}).get("axis_matrix")) if self.devices else None
             if prof:
                 try:
                     pad.profile_mtime = os.path.getmtime(prof)
@@ -1186,20 +1185,15 @@ class Bridge:
         if res:
             matrix, dps = res
             matrix = [[float(v) for v in row] for row in matrix]
-            mk = None
+            entry = dict(self.devices.get(key) or {})
+            entry["axis_matrix"] = matrix
+            self.devices[key] = entry
+            self._save_devices()
             with self.pads_lock:
                 for pad in self.pads:
                     if getattr(pad, "key", "") == key:
-                        mk = model_key(pad.ids, pad.product)
                         pad.axis_matrix = matrix
                         break
-            if mk and self.axis_models_path:
-                self.axis_models[mk] = matrix
-                self._save_axis_models()
-            entry = dict(self.devices.get(key) or {})
-            entry.pop("axis_matrix", None)
-            self.devices[key] = entry
-            self._save_devices()
             if dps and 300.0 < dps < 4000.0:
                 self.set_device_setting(key, "gyro_dps", round(dps / 50.0) * 50)
                 dps_out = round(dps / 50.0) * 50
@@ -1286,11 +1280,8 @@ class Bridge:
         with self.pads_lock:
             for pad in self.pads:
                 if getattr(pad, "key", "") == key:
-                    mk = model_key(pad.ids, pad.product)
-                    self.axis_models.pop(mk, None)
                     pad.axis_matrix = None
                     break
-        self._save_axis_models()
         entry = dict(self.devices.get(key) or {})
         if "axis_matrix" in entry:
             entry.pop("axis_matrix", None)
