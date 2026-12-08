@@ -1214,6 +1214,27 @@ class Bridge:
                         break
             ok = True
             self.log("[标定] axis_order=%s axis_sign=%s" % (order, sign))
+            # 第 6 段：纯侧倾，估算 roll 漏到 yaw 的比例
+            try:
+                if len(c.get("segments") or []) >= 6:
+                    vals = [r for r in c["segments"][5] if len(r) >= 7]
+                    if len(vals) >= 20:
+                        mean = [sum(r[4 + i] for r in vals) / len(vals) for i in range(3)]
+                        out = [sign[i] * mean[i] for i in range(3)]
+                        out = [out[order[i]] for i in range(3)]
+                        if abs(out[2]) > 1e-3:
+                            k = max(-0.5, min(0.5, out[1] / out[2]))
+                            gain = 1.0
+                            with self.pads_lock:
+                                for pad in self.pads:
+                                    if getattr(pad, "key", "") == key:
+                                        gain = float(pad.cfg.get("yaw_gain", 1.0))
+                                        break
+                            gain *= float(self.device_conf(key).get("yaw_gain", 1.0))
+                            self.set_device_setting(key, "lean_comp", round(k * gain, 3), save=False)
+                            self.log("[标定] 侧倾补偿 %.3f" % (k * gain))
+            except Exception:
+                pass
         if done:
             try:
                 done(ok)

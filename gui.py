@@ -507,13 +507,6 @@ class App:
                         padx=8, pady=3, cursor="hand2", command=self.invert_yaw)
         ax3.pack(side="left", padx=(6, 0))
         Tooltip(ax3, "标定后如果左右/侧倾方向反了，点这里翻转")
-        ax4 = tk.Button(axrow, text="侧倾补偿", font=("Segoe UI", 9),
-                        bg="#3a4358", fg=FG, activebackground="#4a566e",
-                        activeforeground=FG, relief="solid", bd=1,
-                        highlightthickness=1, highlightbackground="#5a6f8a",
-                        padx=8, pady=3, cursor="hand2", command=self.start_lean_calib)
-        ax4.pack(side="left", padx=(6, 0))
-        Tooltip(ax4, "侧倾时镜头会轻微左右转，点这里测量并补偿")
         badge = self._info_badge(
             axrow,
             "「自动标定轴向」：按提示做抬头/侧倾/转身三个动作，自动推算手柄的轴向。\n"
@@ -1138,7 +1131,8 @@ class App:
             "② 原地反复向左转（6 秒）\n"
             "③ 原地反复向右转（6 秒）\n"
             "④ 反复抬头（前端向上）（5 秒）\n"
-            "⑤ 反复低头（前端向下）（5 秒）\n\n"
+            "⑤ 反复低头（前端向下）（5 秒）\n"
+            "⑥ 反复左右侧倾（不要转身，8 秒）\n\n"
             "请跟着下面的日志输出栏的蓝色文字操作。",
             parent=self.root)
         if not ok:
@@ -1153,6 +1147,7 @@ class App:
             ("right", "请保持平放，原地反复向右转，再回正", 5, 6),
             ("up", "请反复抬头（前端向上），再回正", 5, 5),
             ("down", "请反复低头（前端向下），再回正", 5, 5),
+            ("lean", "请只做左右侧倾（不要转身 / 抬头），慢而稳", 5, 8),
         ]
         self._axis_step(0)
 
