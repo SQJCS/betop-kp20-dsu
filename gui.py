@@ -511,7 +511,7 @@ class App:
             }
             self._info_badge(lf, _tips[key]).pack(side="left", padx=(5, 0))
             self.setting_ui[key] = self._gain_cell(
-                card, 2 + i, 1, lambda v, k=key: self._apply_setting(k, v),
+                card, 9 + i, 1, lambda v, k=key: self._apply_setting(k, v),
                 slider_width=230, minv=lo, maxv=hi, step=step,
                 entry_width=5, initial=0.0, decimals=dec)
             IconButton(card, "↺", lambda k=key: self.reset_setting(k),
