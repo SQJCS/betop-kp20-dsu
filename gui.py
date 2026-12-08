@@ -506,10 +506,8 @@ class App:
             "手柄方向正常时不需要动这两项。\n"
             "标定结果会存进方案，并写入当前设备设置。")
         badge.pack(side="left", padx=(8, 0))
-        tk.Label(axrow, text="能用就不调节", font=("Segoe UI", 9, "bold"),
-                 fg="#f5c542", bg=CARD).pack(side="left", padx=(6, 0))
-        tk.Label(axrow, text="（会存进方案，并写入当前设备设置）",
-                 font=("Segoe UI", 8), fg=MUTED, bg=CARD).pack(side="left", padx=(4, 0))
+        tk.Label(axrow, text="体感方向错乱时使用，能用就不调节",
+                 font=("Segoe UI", 9, "bold"), fg="#f5c542", bg=CARD).pack(side="left", padx=(8, 0))
         tk.Label(pframe, text="方案：", font=("Segoe UI", 9, "bold"), fg=FG,
                  bg=CARD).pack(side="left", padx=(0, 6))
         self.preset_var = tk.StringVar(value="")
@@ -998,8 +996,7 @@ class App:
             "① X 轴：正面朝上水平放置，沿 X 轴来回旋转（抬头→低头）\n"
             "② Y 轴：正面朝上水平放置，沿 Y 轴来回旋转（向左握把→向右握把）\n"
             "③ Z 轴：正面朝上水平放置，沿 Z 轴来回旋转（顺时针→逆时针）\n\n"
-            "请跟着下面的日志输出栏的蓝色文字操作。\n"
-            "（标定结果会存进方案，并写入当前设备设置）",
+            "请跟着下面的日志输出栏的蓝色文字操作。",
             parent=self.root)
         if not ok:
             return
@@ -1125,8 +1122,7 @@ class App:
             "接下来分两步标定，每步 10 秒，请慢而稳：\n\n"
             "① 缓慢抬头：手柄正面朝上，前端向上抬（像抬头），再回中，重复\n"
             "② 缓慢向左转身：保持手柄正面朝上，绕竖直轴向左转（像转身看左边），不要侧倾\n\n"
-            "请跟着下面的日志输出栏的蓝色文字操作。\n"
-            "（标定结果会存进方案，并写入当前设备设置）",
+            "请跟着下面的日志输出栏的蓝色文字操作。",
             parent=self.root)
         if not ok:
             return
