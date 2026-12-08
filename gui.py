@@ -453,7 +453,7 @@ class App:
                            row=3 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
         rbrow = tk.Frame(card, bg=CARD)
-        rbrow.grid(row=10, column=0, columnspan=2, sticky="w",
+        rbrow.grid(row=11, column=0, columnspan=2, sticky="w",
                    padx=14, pady=(10, 2))
         b1 = tk.Button(rbrow, text="⟲  重置当前槽位", font=("Segoe UI", 9, "bold"),
                        bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
@@ -476,7 +476,7 @@ class App:
                  fg="#f5c542", bg=CARD).pack(side="left", padx=(6, 0))
         Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
 
-        prow = 11
+        prow = 12
         pframe = tk.Frame(card, bg=CARD)
         pframe.grid(row=prow, column=0, columnspan=4, sticky="w",
                     padx=(14, 6), pady=(8, 2))
