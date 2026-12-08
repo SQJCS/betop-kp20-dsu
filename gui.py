@@ -324,7 +324,7 @@ class App:
         self.root.report_callback_exception = self._tk_error
         self.root.title(f"{APP_NAME} — Switch 手柄体感桥")
         self._restore_geometry()
-        self.root.minsize(700, 800)
+        self.root.minsize(800, 820)
         self.root.configure(bg=BG)
         try:
             self.root.iconbitmap(resource_path(os.path.join("assets", "icon.ico")))
@@ -453,7 +453,7 @@ class App:
                            row=3 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
         rbrow = tk.Frame(card, bg=CARD)
-        rbrow.grid(row=11, column=0, columnspan=2, sticky="w",
+        rbrow.grid(row=10, column=0, columnspan=2, sticky="w",
                    padx=14, pady=(10, 2))
         b1 = tk.Button(rbrow, text="⟲  重置当前槽位", font=("Segoe UI", 9, "bold"),
                        bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
@@ -476,7 +476,7 @@ class App:
                  fg="#f5c542", bg=CARD).pack(side="left", padx=(6, 0))
         Tooltip(self.calib_btn, "按提示分 X/Y/Z 三轴校验陀螺满量程")
 
-        prow = 12
+        prow = 11
         pframe = tk.Frame(card, bg=CARD)
         pframe.grid(row=prow, column=0, columnspan=4, sticky="w",
                     padx=(14, 6), pady=(8, 2))
@@ -633,7 +633,7 @@ class App:
             sw = self.root.winfo_screenwidth()
             sh = self.root.winfo_screenheight()
             if x < -w + 80 or y < -h + 80 or x > sw - 80 or y > sh - 80:
-                self.root.geometry("720x860")
+                self.root.geometry("800x880")
         except Exception:
             self.root.geometry(default)
 
