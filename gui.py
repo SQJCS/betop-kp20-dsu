@@ -512,8 +512,12 @@ class App:
         tk.Label(pframe, text="方案：", font=("Segoe UI", 9), fg=MUTED,
                  bg=CARD).pack(side="left", padx=(0, 3))
         self.preset_var = tk.StringVar(value="")
+        style = ttk.Style()
+        style.configure("Preset.TCombobox", padding=(4, 4, 4, 4))
         self.preset_box = ttk.Combobox(pframe, textvariable=self.preset_var,
-                                       values=[], width=22, state="readonly")
+                                       values=[], width=20, state="readonly",
+                                       style="Preset.TCombobox",
+                                       font=("Segoe UI", 9))
         self.preset_box.pack(side="left")
         self.preset_box.bind("<<ComboboxSelected>>", self._on_preset_selected)
         self._button(pframe, "保存", self.save_preset, "#3a4358").pack(
