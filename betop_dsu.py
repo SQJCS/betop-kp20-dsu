@@ -1842,7 +1842,7 @@ class Bridge:
         gyro[yaw_idx] *= float(c.get("yaw_gain", 1.0))
         gyro[0] *= float(c.get("pitch_gain", 1.0))
 
-        lc = float(sc.get("lean_comp", 0.0))
+        lc = float(sc.get("lean_comp", 0.0)) or float(c.get("lean_comp", 0.0))
         if lc:
             gyro[1] -= lc * gyro[2]
 
@@ -1861,9 +1861,9 @@ class Bridge:
         gyro[0] *= float(sc["pitch_gain"])
         gyro[yaw_idx] *= float(sc["yaw_gain"])
         if gyro[0] > 0:
-            gyro[0] *= float(sc["pitch_up_gain"])
+            gyro[0] *= float(sc["pitch_up_gain"]) * float(c.get("pitch_up_gain", 1.0))
         else:
-            gyro[0] *= float(sc["pitch_down_gain"])
+            gyro[0] *= float(sc["pitch_down_gain"]) * float(c.get("pitch_down_gain", 1.0))
 
         smooth = max(float(c.get("smooth", 0.0)), float(sc["smooth"]))
         if smooth > 0.0:
