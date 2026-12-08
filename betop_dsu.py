@@ -973,6 +973,16 @@ class Bridge:
             except OSError:
                 pass
 
+    def effective_lean_comp(self, key):
+        val = float(((self.devices.get(key) or {}).get("settings") or {}).get("lean_comp") or 0.0)
+        if val:
+            return val
+        with self.pads_lock:
+            for pad in self.pads:
+                if getattr(pad, "key", "") == key:
+                    return float(pad.cfg.get("lean_comp", 0.0))
+        return 0.0
+
     def effective_gyro_dps(self, key):
         val = float(((self.devices.get(key) or {}).get("settings") or {}).get("gyro_dps") or 0.0)
         if val > 0:

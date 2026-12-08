@@ -850,6 +850,11 @@ class App:
                         val = float(self.bridge.effective_gyro_dps(dev_key))
                     except Exception:
                         pass
+                elif key == "lean_comp":
+                    try:
+                        val = float(self.bridge.effective_lean_comp(dev_key))
+                    except Exception:
+                        pass
                 self._set_gain_ui(ui, val)
 
     # ---------------- 方案 ----------------
