@@ -390,7 +390,7 @@ class App:
                           command=lambda s=slot: self.select_slot(s))
             b.pack(side="left", padx=(0, 4))
             self.slot_buttons.append(b)
-        b2 = tk.Button(tabs, text="⟲  重置所有槽位滑动条参数", font=("Segoe UI", 9, "bold"),
+        b2 = tk.Button(tabs, text="⟲  重置所有槽位的灵敏度/零点/平滑", font=("Segoe UI", 9, "bold"),
                        bg="#264653", fg="#d8f3ef", activebackground="#2f5a6b",
                        activeforeground="#ffffff", relief="solid", bd=1,
                        highlightthickness=1, highlightbackground="#3f7a8a",
@@ -467,11 +467,11 @@ class App:
         rbrow = tk.Frame(card, bg=CARD)
         rbrow.grid(row=6, column=0, columnspan=2, sticky="w",
                    padx=14, pady=(10, 2))
-        b1 = tk.Button(rbrow, text="⟲  重置当前槽位滑动条参数", font=("Segoe UI", 9, "bold"),
+        b1 = tk.Button(rbrow, text="⟲  重置当前槽位的灵敏度/零点/平滑", font=("Segoe UI", 9, "bold"),
                        bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
                        activeforeground="#fff0f0", relief="solid", bd=1,
                        highlightthickness=1, highlightbackground="#8a5a5a",
-                       width=24, padx=2, pady=3, cursor="hand2", command=self.reset_all)
+                       width=28, padx=2, pady=3, cursor="hand2", command=self.reset_all)
         b1.pack(side="left")
         Tooltip(b1, "把当前槽位这台手柄的参数恢复默认")
 
@@ -550,7 +550,7 @@ class App:
                        bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
                        activeforeground="#fff0f0", relief="solid", bd=1,
                        highlightthickness=1, highlightbackground="#7a3a3a",
-                       width=24, padx=2, pady=3, cursor="hand2",
+                       width=28, padx=2, pady=3, cursor="hand2",
                        command=self.reset_all_calibration)
         cb.pack(side="left")
         Tooltip(cb, "清除自动标定轴向、侧倾/左右补偿和陀螺量程，恢复内置默认")
