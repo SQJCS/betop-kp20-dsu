@@ -613,6 +613,8 @@ class App:
                                  activeforeground="#ffffff")
         self.btn_stop = self._button(btns, "停止", self.stop, "#b91c1c")
         self.btn_stop.pack(side="left", padx=8)
+        self.btn_stop.configure(relief="raised", bd=2, highlightthickness=1,
+                                highlightbackground="#f19a9a")
         data_btn = self._button(btns, "数据目录", self.open_dir, "#3a4358")
         data_btn.pack(side="left")
         Tooltip(data_btn, "普通用户无需打开。\n用于备份配置，或反馈问题时查看 switchbridge.log。")
