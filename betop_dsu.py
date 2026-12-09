@@ -775,6 +775,8 @@ class Bridge:
                 st["yaw_comp"] = float(cfg.get("yaw_comp", 0.0))
             if "gyro_dps" not in st:
                 st["gyro_dps"] = float(cfg.get("gyro_dps", 2000.0))
+            if "smooth" not in st:
+                st["smooth"] = float(cfg.get("smooth", 0.0))
             if st != (_e.get("settings") or {}):
                 _e = dict(_e)
                 _e["settings"] = st
