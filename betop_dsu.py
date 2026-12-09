@@ -1265,6 +1265,16 @@ class Bridge:
                         break
             ok = True
             self.log("[标定] axis_order=%s axis_sign=%s" % (order, sign))
+            try:
+                dps = self._solve_scale_for_mapping(c.get("rows") or [], order, sign)
+                if dps and 200.0 < dps < 5000.0:
+                    dps = int(round(dps / 50.0) * 50)
+                    self.set_device_setting(key, "gyro_dps", float(dps), save=False)
+                    self.log("[标定] 量程约 %d °/s，已写入" % dps)
+                else:
+                    self.log("[标定] 量程解算失败，保持当前值")
+            except Exception:
+                pass
             # 第 6 段：纯侧倾，估算 roll 漏到 yaw 的比例
             try:
                 if len(c.get("segments") or []) >= 6:
@@ -1355,6 +1365,44 @@ class Bridge:
             sign[idx] = coef
             order[out_i] = idx
         return order, sign
+
+    @staticmethod
+    def _solve_scale_for_mapping(rows, order, sign):
+        """已知轴向映射，用重力导数方程求比例系数 s（rad/s 每 LSB）。"""
+        pts = [r for r in rows if len(r) >= 7]
+        if len(pts) < 20 or not order:
+            return None
+        num = 0.0
+        den = 0.0
+        for i in range(3, len(pts) - 3):
+            dt = pts[i + 3][0] - pts[i - 3][0]
+            if dt <= 0 or dt > 0.15:
+                continue
+            a = pts[i][1:4]
+            n = math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])
+            if n < 1e-6:
+                continue
+            g = [a[0] / n, a[1] / n, a[2] / n]
+            a3 = pts[i + 3][1:4]
+            a0 = pts[i - 3][1:4]
+            n3 = math.sqrt(a3[0] ** 2 + a3[1] ** 2 + a3[2] ** 2) or 1.0
+            n0 = math.sqrt(a0[0] ** 2 + a0[1] ** 2 + a0[2] ** 2) or 1.0
+            dg = [(a3[k] / n3 - a0[k] / n0) / dt for k in range(3)]
+            wraw = pts[i][4:7]
+            w = [0.0, 0.0, 0.0]
+            for out_i, idx in enumerate(order):
+                w[out_i] = sign[idx] * wraw[idx]
+            pv = [g[1] * w[2] - g[2] * w[1],
+                  g[2] * w[0] - g[0] * w[2],
+                  g[0] * w[1] - g[1] * w[0]]
+            num += dg[0] * pv[0] + dg[1] * pv[1] + dg[2] * pv[2]
+            den += pv[0] ** 2 + pv[1] ** 2 + pv[2] ** 2
+        if den <= 1e-9:
+            return None
+        s_rad = num / den
+        if s_rad <= 0:
+            return None
+        return s_rad * 180.0 / math.pi
 
     @staticmethod
     def _solve_axis_matrix(rows):
