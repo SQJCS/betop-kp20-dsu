@@ -1261,7 +1261,7 @@ class App:
         self.log.insert("end", line + end, (tag,))
         self.log.tag_configure("orange", foreground="#f8fafc")
         self.log.tag_configure("calib", foreground="#38bdf8")
-        self.log.tag_configure("calib2", foreground="#7ee2b8")
+        self.log.tag_configure("calib2", foreground="#fb923c")
         try:
             lines = int(self.log.index("end-1c").split(".")[0])
             if lines > 500:
