@@ -530,7 +530,7 @@ class App:
                         padx=13, pady=4, cursor="hand2", command=self.start_axis_calib)
         self.axis_btn = ax1
         ax1.grid(row=0, column=0, sticky="w")
-        Tooltip(ax1, "按提示做六个动作，自动推算手柄轴向校准体感方向，并进行左右以及侧倾补偿，以及校验陀螺量程。")
+        Tooltip(ax1, "按提示做六个动作，自动推算手柄轴向校准体感方向，并进行补偿，以及校验陀螺量程。")
         tk.Label(axrow, text="←如果体感方向完全错乱点击此按钮进行重定向", font=("Segoe UI", 9),
                  fg="#ffffff", bg=CARD).grid(row=0, column=1, sticky="w", padx=(10, 0))
         lf = tk.Frame(axrow, bg=CARD)
@@ -595,7 +595,7 @@ class App:
                                    highlightthickness=1, highlightbackground="#5a6f8a",
                                    padx=8, pady=2, cursor="hand2",
                                    command=self.start_gyro_calib)
-        self.calib_btn.grid(row=12, column=3, sticky="w", padx=(10, 0), pady=2)
+        self.calib_btn.grid(row=13, column=3, sticky="w", padx=(10, 0), pady=2)
         Tooltip(self.calib_btn, "按提示做三步测量，自动估算陀螺量程；\n如果经过自动标定轴向校准后还有问题，可以先试试这个自动校验量程，\n如果还有问题则只能根据实际情况微调左边的滑动条。")
         crow = tk.Frame(card, bg=CARD)
         crow.grid(row=14, column=0, columnspan=3, sticky="w", padx=14, pady=(8, 10))

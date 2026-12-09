@@ -1341,6 +1341,21 @@ class Bridge:
                             gain2 *= float(self.device_conf(key).get("pitch_gain", 1.0))
                             self.set_device_setting(key, "yaw_comp", round(k2 * gain2, 3), save=False)
                             self.log("[标定] 左右补偿 %.3f" % (k2 * gain2))
+                    # 左右转都存在的固定上抬：用 |yaw| 估算
+                    vals_lr = []
+                    for seg in (c["segments"][1], c["segments"][2]):
+                        vals_lr.extend([r for r in seg if len(r) >= 7])
+                    if len(vals_lr) >= 40:
+                        outs = []
+                        for r in vals_lr:
+                            m = [sign[i] * r[4 + i] for i in range(3)]
+                            outs.append([m[order[i]] for i in range(3)])
+                        m0 = sum(o[0] for o in outs) / len(outs)
+                        m1 = sum(abs(o[1]) for o in outs) / len(outs)
+                        if m1 > 50.0:
+                            yac = max(-0.5, min(0.5, m0 / m1))
+                            self.set_device_setting(key, "yaw_abs_comp", round(yac, 3), save=False)
+                            self.log("[标定] 转向补偿 %.3f" % yac)
             except Exception:
                 pass
         if done:
