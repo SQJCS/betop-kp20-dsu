@@ -1401,13 +1401,13 @@ class App:
         """红色文字的确认框，返回 True/False。"""
         dlg = tk.Toplevel(self.root)
         dlg.title(title)
-        dlg.configure(bg=BG)
+        dlg.configure(bg="white")
         dlg.transient(self.root)
         dlg.resizable(False, False)
-        tk.Label(dlg, text=message, fg="#ff6b6b", bg=BG,
+        tk.Label(dlg, text=message, fg="#ff6b6b", bg="white",
                  font=("Segoe UI", 10), justify="left",
                  wraplength=430).pack(padx=22, pady=(20, 14))
-        row = tk.Frame(dlg, bg=BG)
+        row = tk.Frame(dlg, bg="white")
         row.pack(pady=(0, 16))
         result = {"ok": False}
 
