@@ -1124,8 +1124,8 @@ class App:
         except Exception:
             pass
         try:
-            self.calib_btn.configure(text="🎯  自动校验量程", bg="#2b3a4a",
-                                     fg="#d9ecff", activebackground="#37495c",
+            self.calib_btn.configure(text="🎯  自动校验量程", bg="#3a4358",
+                                     fg=FG, activebackground="#4a566e",
                                      command=self.start_gyro_calib)
         except Exception:
             pass
@@ -1175,8 +1175,8 @@ class App:
             if getattr(self, "_calib_token", 0) != tok:
                 return
             try:
-                self.calib_btn.configure(text="🎯  自动校验量程", bg="#2b3a4a",
-                                         fg="#d9ecff", activebackground="#37495c",
+                self.calib_btn.configure(text="🎯  自动校验量程", bg="#3a4358",
+                                         fg=FG, activebackground="#4a566e",
                                          command=self.start_gyro_calib)
             except Exception:
                 pass
