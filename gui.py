@@ -1158,7 +1158,7 @@ class App:
         if not prompt.endswith("。"):
             prompt += "。"
         self._append_orange("[校验] " + prompt, end="")
-        self._cd_start("calib2", "秒后开始")
+        self._cd_start("calib2", "秒后开始", replace=True)
         self._calib_wait(5, idx)
 
     def _close_countdown(self):
@@ -1168,23 +1168,36 @@ class App:
             except Exception:
                 self._cd_active = False
 
-    def _cd_start(self, tag="calib", suffix=""):
+    def _cd_start(self, tag="calib", suffix="", replace=False):
         self._cd_tag = tag
         self._cd_suffix = suffix
+        self._cd_replace = replace
         self._cd_active = True
+
+    def _cd_clear(self):
+        try:
+            r = self.log.tag_ranges("cd_text")
+            if r:
+                self.log.delete(r[0], r[1])
+        except Exception:
+            pass
 
     def _cd_tick(self, n):
         self.log.configure(state="normal")
-        txt = " %d" % n
-        if n == 1 and getattr(self, "_cd_suffix", ""):
-            txt += self._cd_suffix
-        self.log.insert("end", txt, (getattr(self, "_cd_tag", "calib"),))
+        if getattr(self, "_cd_replace", False):
+            self._cd_clear()
+            txt = " %d%s" % (n, getattr(self, "_cd_suffix", ""))
+            self.log.insert("end-1c", txt,
+                            (getattr(self, "_cd_tag", "calib"), "cd_text"))
+        else:
+            self.log.insert("end", " %d" % n, (getattr(self, "_cd_tag", "calib"),))
         self.log.see("end")
         self.log.configure(state="disabled")
 
     def _cd_end(self):
         self._cd_active = False
         self.log.configure(state="normal")
+        self._cd_clear()
         self.log.insert("end", "\n")
         self.log.see("end")
         self.log.configure(state="disabled")
@@ -1329,7 +1342,7 @@ class App:
         if not prompt.endswith("。"):
             prompt += "。"
         self._append_orange("[标定] " + prompt, end="")
-        self._cd_start("calib", "秒后开始")
+        self._cd_start("calib", "秒后开始", replace=True)
         self._axis_wait(prep, idx)
 
     def _axis_wait(self, n, idx):
