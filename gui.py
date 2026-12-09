@@ -1412,7 +1412,6 @@ class App:
         self._mark_preset_dirty()
         self.refresh_setting_ui()
         self._append_orange("[校准] 已重置 %d 台设备的轴向、补偿和量程" % n)
-        self._flash("已重置全部校准")
 
     def reset_all_calibration(self):
         dev = self._ensure_active_pad()
@@ -1422,7 +1421,6 @@ class App:
         self._mark_preset_dirty()
         self.refresh_setting_ui()
         self._append_orange("[校准] 已重置本设备的轴向、补偿和量程")
-        self._flash("已重置全部校准")
 
     def reset_axis(self):
         dev = self._active_key()
@@ -1432,7 +1430,6 @@ class App:
         self.bridge.clear_axis(dev)
         self._mark_preset_dirty()
         self._append_orange("[标定] 已重置轴向映射，恢复内置配置")
-        self._flash("已重置轴向")
 
     def reset_setting(self, key):
         default = Bridge.SLOT_DEFAULTS.get(key)
@@ -1445,7 +1442,6 @@ class App:
         self.bridge.set_device_setting(dev, key, default)
         self._mark_preset_dirty()
         self.refresh_setting_ui()
-        self._flash("已恢复该项默认")
 
     def reset_all(self):
         dev = self._active_key()
@@ -1456,7 +1452,6 @@ class App:
         self._mark_preset_dirty()
         self.refresh_setting_ui()
         self._mark_preset_dirty()
-        self._flash("已重置全部")
         self._append(f"[系统] 已重置槽位{self.active_slot + 1} 的全部调节项")
 
     def _update_buttons(self, running):
@@ -1480,7 +1475,7 @@ class App:
         self._mark_preset_dirty()
         self.refresh_setting_ui()
         if keys:
-            self._flash(f"已重置 {len(keys)} 台设备")
+            self._append("[系统] 已重置 %d 台设备的灵敏度/零点/平滑" % keys)
         else:
             self._warn_no_pad()
 
