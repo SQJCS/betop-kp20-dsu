@@ -1253,7 +1253,7 @@ class App:
         def finish():
             if ok:
                 self._mark_preset_dirty()
-                self._append_orange("[标定] 轴向已应用。若方向不对，点「重置轴向」。")
+                self._append_orange("[标定] 轴向已应用。若方向不对，点「重置轴向映射」。")
                 self._flash("轴向标定完成")
             else:
                 self._append_orange("[标定] 失败：动作幅度不足或数据质量不够，未修改")
