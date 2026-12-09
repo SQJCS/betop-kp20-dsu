@@ -228,13 +228,16 @@ class Tooltip:
             self.tip.attributes("-topmost", True)
         except tk.TclError:
             pass
-        tk.Label(self.tip, text=self.text, justify="left", bg="#1b2438",
-                 fg=self.color or FG, bd=1, relief="solid", padx=8, pady=5,
-                 font=("Segoe UI", 9), wraplength=560).pack()
+        box = tk.Frame(self.tip, bg="#1b2438", bd=1, relief="solid")
+        box.pack()
+        tk.Label(box, text=self.text, justify="left", bg="#1b2438",
+                 fg=self.color or FG, bd=0, padx=8,
+                 pady=(5, 2 if self.warn else 5),
+                 font=("Segoe UI", 9), wraplength=540).pack(anchor="w")
         if self.warn:
-            tk.Label(self.tip, text=self.warn, justify="left", bg="#1b2438",
-                     fg="#ff6b6b", bd=1, relief="solid", padx=8, pady=5,
-                     font=("Segoe UI", 9), wraplength=560).pack()
+            tk.Label(box, text=self.warn, justify="left", bg="#1b2438",
+                     fg="#ff6b6b", bd=0, padx=8, pady=(0, 5),
+                     font=("Segoe UI", 9), wraplength=540).pack(anchor="w")
 
     def hide(self, _event=None):
         if self.tip is not None:
