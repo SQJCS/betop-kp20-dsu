@@ -1210,9 +1210,11 @@ class App:
 
     def _append_orange(self, line, end="\n"):
         line = mask_sensitive(line)
+        tag = "calib" if line.lstrip().startswith(("[标定]", "[校验]")) else "orange"
         self.log.configure(state="normal")
-        self.log.insert("end", line + end, ("orange",))
+        self.log.insert("end", line + end, (tag,))
         self.log.tag_configure("orange", foreground="#f8fafc")
+        self.log.tag_configure("calib", foreground="#38bdf8")
         try:
             lines = int(self.log.index("end-1c").split(".")[0])
             if lines > 500:
