@@ -990,8 +990,16 @@ class Bridge:
         for k in ("axis_matrix", "axis_order", "axis_sign"):
             entry.pop(k, None)
         st = dict(entry.get("settings") or {})
-        for k in ("lean_comp", "yaw_comp", "gyro_dps"):
-            st[k] = 0.0
+        st["lean_comp"] = 0.0
+        st["yaw_comp"] = 0.0
+        st["gyro_dps"] = 0.0
+        with self.pads_lock:
+            for pad in self.pads:
+                if getattr(pad, "key", "") == key:
+                    st["lean_comp"] = float(pad.cfg.get("lean_comp", 0.0))
+                    st["yaw_comp"] = float(pad.cfg.get("yaw_comp", 0.0))
+                    st["gyro_dps"] = float(pad.cfg.get("gyro_dps", 2000.0))
+                    break
         entry["settings"] = st
         self.devices[key] = entry
         with self.pads_lock:
