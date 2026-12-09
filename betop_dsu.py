@@ -1384,26 +1384,29 @@ class Bridge:
         pts = [r for r in rows if len(r) >= 7]
         if len(pts) < 20 or not order:
             return None
+        def mapped(vec):
+            out = [0.0, 0.0, 0.0]
+            for out_i, idx in enumerate(order):
+                out[out_i] = sign[idx] * vec[idx]
+            return out
+
         num = 0.0
         den = 0.0
         for i in range(3, len(pts) - 3):
             dt = pts[i + 3][0] - pts[i - 3][0]
             if dt <= 0 or dt > 0.15:
                 continue
-            a = pts[i][1:4]
+            a = mapped(pts[i][1:4])
             n = math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])
             if n < 1e-6:
                 continue
             g = [a[0] / n, a[1] / n, a[2] / n]
-            a3 = pts[i + 3][1:4]
-            a0 = pts[i - 3][1:4]
+            a3 = mapped(pts[i + 3][1:4])
+            a0 = mapped(pts[i - 3][1:4])
             n3 = math.sqrt(a3[0] ** 2 + a3[1] ** 2 + a3[2] ** 2) or 1.0
             n0 = math.sqrt(a0[0] ** 2 + a0[1] ** 2 + a0[2] ** 2) or 1.0
             dg = [(a3[k] / n3 - a0[k] / n0) / dt for k in range(3)]
-            wraw = pts[i][4:7]
-            w = [0.0, 0.0, 0.0]
-            for out_i, idx in enumerate(order):
-                w[out_i] = sign[idx] * wraw[idx]
+            w = mapped(pts[i][4:7])
             pv = [g[1] * w[2] - g[2] * w[1],
                   g[2] * w[0] - g[0] * w[2],
                   g[0] * w[1] - g[1] * w[0]]
