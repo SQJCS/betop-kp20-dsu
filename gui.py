@@ -480,27 +480,29 @@ class App:
                  font=("Segoe UI", 9, "bold"), fg="#f5c542", bg=CARD,
                  anchor="w", justify="left", wraplength=720).grid(
                      row=7, column=0, columnspan=3, sticky="w", padx=14, pady=(10, 2))
-        axrow.grid(row=8, column=0, columnspan=3, sticky="w", padx=14, pady=(2, 4))
-        ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
+        axrow.grid(row=8, column=0, columnspan=3, sticky="w", padx=14, pady=(2, 6))
+        ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 11, "bold"),
                         bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
                         activeforeground="#ffffff", relief="solid", bd=1,
                         highlightthickness=1, highlightbackground="#5a6f8a",
-                        padx=10, pady=3, cursor="hand2", command=self.start_axis_calib)
-        ax1.pack(side="left")
+                        padx=20, pady=8, cursor="hand2", command=self.start_axis_calib)
+        ax1.grid(row=0, column=0, sticky="w")
         Tooltip(ax1, "按提示做六个动作，自动推算手柄轴向并补偿侧倾")
+        tk.Label(axrow, text="如果体感方向完全错乱点击此按钮", font=("Segoe UI", 9),
+                 fg=MUTED, bg=CARD).grid(row=0, column=1, sticky="w", padx=(10, 0))
         ax2 = tk.Button(axrow, text="重置轴向映射", font=("Segoe UI", 9),
                         bg="#3a4358", fg=FG, activebackground="#4a566e",
                         activeforeground=FG, relief="solid", bd=1,
                         highlightthickness=1, highlightbackground="#5a6f8a",
                         padx=8, pady=3, cursor="hand2", command=self.reset_axis)
-        ax2.pack(side="left", padx=(6, 0))
+        ax2.grid(row=1, column=0, sticky="w", pady=(6, 0))
         Tooltip(ax2, "只清除自动标定的轴向映射，恢复内置轴映射；不改变补偿和量程")
         badge = self._info_badge(
             axrow,
             "「自动标定轴向」：按提示做抬头/侧倾/转身三个动作，自动推算手柄的轴向。\n"
             "「重置轴向映射」：只清除自动标定的轴向映射，恢复内置轴映射，不改变补偿和量程。\n"
             "手柄方向正常时不需要动这两项。")
-        badge.pack(side="left", padx=(8, 0))
+        badge.grid(row=1, column=1, sticky="w", padx=(8, 0), pady=(6, 0))
         for i, (key, label, lo, hi, step, dec) in enumerate([
                 ("lean_comp", "侧倾补偿", -0.5, 0.5, 0.01, 3),
                 ("yaw_comp", "左右补偿", -0.5, 0.5, 0.01, 3)]):
