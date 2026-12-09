@@ -949,22 +949,14 @@ class App:
             self._append(f"[系统] 已加载方案: {value}")
 
     def _flash(self, text, color=None):
-        text = text if len(text) <= 16 else text[:15] + "…"
-        self.saved_lbl.configure(text=text, fg=color or GREEN)
+        """统一把提示输出到日志栏，保留原来的成功/警告颜色。"""
         try:
-            x = self.pframe.winfo_x() + self.pframe.winfo_width() + 8
-            y = self.pframe.winfo_y() + 4
-            self.saved_lbl.place(x=x, y=y, anchor="nw")
-            self.saved_lbl.lift()
-        except tk.TclError:
+            if color == "#f59e0b":
+                self._append_orange("[提示] " + text)
+            else:
+                self._append_colored("[提示] " + text, color or GREEN)
+        except Exception:
             pass
-        if getattr(self, "_flash_job", None):
-            try:
-                self.root.after_cancel(self._flash_job)
-            except Exception:
-                pass
-        self._flash_job = self.root.after(
-            2200, lambda: self.saved_lbl.configure(text=""))
 
     def save_preset(self):
         name = self.preset_var.get().strip()
