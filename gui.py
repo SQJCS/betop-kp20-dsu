@@ -561,7 +561,7 @@ class App:
                                    padx=8, pady=2, cursor="hand2",
                                    command=self.start_gyro_calib)
         self.calib_btn.grid(row=12, column=3, sticky="w", padx=(10, 0), pady=2)
-        Tooltip(self.calib_link, "按提示做三步测量，自动估算陀螺量程；\n如果经过自动标定轴向校准后还有问题，可以先试试这个自动校验量程，\n如果还有问题则只能根据实际情况微调左边的滑动条。")
+        Tooltip(self.calib_btn, "按提示做三步测量，自动估算陀螺量程；\n如果经过自动标定轴向校准后还有问题，可以先试试这个自动校验量程，\n如果还有问题则只能根据实际情况微调左边的滑动条。")
         crow = tk.Frame(card, bg=CARD)
         crow.grid(row=13, column=0, columnspan=3, sticky="w", padx=14, pady=(8, 10))
         cb = tk.Button(crow, text="⟲  重置当前槽位校准数据", font=("Segoe UI", 9, "bold"),
