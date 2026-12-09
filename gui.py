@@ -402,7 +402,7 @@ class App:
 
         self.auto_var = tk.BooleanVar(value=self._auto_state)
         tk.Checkbutton(
-            btns, text="开机运行自启后将在托盘运行，不显示窗口",
+            btns, text="开机自启（开机运行自启后将在托盘运行，不显示窗口）",
             variable=self.auto_var, command=self.toggle_autostart,
             bg=BG, fg="#ffffff", activebackground=BG, activeforeground="#ffffff",
             selectcolor="#ffffff", bd=0, highlightthickness=0,
