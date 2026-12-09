@@ -1155,6 +1155,8 @@ class App:
             self.bridge.finish_gyro_calib(self._calib_dev, self._on_calib_done)
             return
         _axis, prompt = self._calib_axes[idx]
+        if not prompt.endswith("。"):
+            prompt += "。"
         self._append_orange("[校验] " + prompt, end="")
         self._cd_start("calib2", "秒后开始")
         self._calib_wait(5, idx)
@@ -1332,6 +1334,8 @@ class App:
             self.bridge.finish_axis_calib(self._calib_dev, self._on_axis_done)
             return
         _k, prompt, prep, secs = self._axis_phases[idx]
+        if not prompt.endswith("。"):
+            prompt += "。"
         self._append_orange("[标定] " + prompt, end="")
         self._cd_start("calib", "秒后开始")
         self._axis_wait(prep, idx)
