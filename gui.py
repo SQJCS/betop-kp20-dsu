@@ -606,9 +606,10 @@ class App:
         btns.pack(fill="x", padx=20, pady=(4, 8))
         self.btn_start = self._button(btns, "启动", self.start, "#2563eb")
         self.btn_start.pack(side="left")
-        self.btn_start.configure(relief="flat", bd=0, highlightthickness=0,
+        self.btn_start.configure(relief="raised", bd=2, highlightthickness=1,
+                                 highlightbackground="#93c5fd",
                                  bg="#2563eb", fg="#ffffff",
-                                 activebackground="#2563eb",
+                                 activebackground="#1d4ed8",
                                  activeforeground="#ffffff")
         self.btn_stop = self._button(btns, "停止", self.stop, "#b91c1c")
         self.btn_stop.pack(side="left", padx=8)
