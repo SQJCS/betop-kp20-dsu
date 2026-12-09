@@ -1047,7 +1047,7 @@ class App:
             self.bridge.delete_preset(name)
             self.preset_var.set("")
             self.reload_presets()
-            self._flash("已删除")
+            self._flash(f"已删除「{name}」")
             self._append(f"[系统] 方案已删除: {name}")
 
     def _info_badge(self, parent, text):
