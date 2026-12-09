@@ -770,9 +770,11 @@ class App:
                 max_h = self.root.winfo_height()
                 self.root.state("normal")
                 if max_h > 400:
+                    self.root.update_idletasks()
+                    deco = max(0, self.root.winfo_rooty() - self.root.winfo_y())
                     sw = self.root.winfo_screenwidth()
                     self.root.geometry("800x%d+%d+0" % (
-                        max_h, max(0, (sw - 800) // 2)))
+                        max_h - deco, max(0, (sw - 800) // 2)))
                 else:
                     self.root.geometry(default)
                 return
