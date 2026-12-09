@@ -1156,7 +1156,7 @@ class App:
             return
         _axis, prompt = self._calib_axes[idx]
         self._append_orange("[校验] " + prompt, end="")
-        self._cd_start()
+        self._cd_start("calib2")
         self._calib_wait(5, idx)
 
     def _close_countdown(self):
@@ -1166,7 +1166,8 @@ class App:
             except Exception:
                 self._cd_active = False
 
-    def _cd_start(self):
+    def _cd_start(self, tag="calib"):
+        self._cd_tag = tag
         self._cd_active = True
         self.log.configure(state="normal")
         self.log.mark_set("cd", "end-1c")
@@ -1179,7 +1180,7 @@ class App:
             self.log.delete("cd", "end")
         except Exception:
             pass
-        self.log.insert("end", " %d" % n, ("calib",))
+        self.log.insert("end", " %d" % n, (getattr(self, "_cd_tag", "calib"),))
         self.log.see("end")
         self.log.configure(state="disabled")
 
@@ -1208,7 +1209,7 @@ class App:
         if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
             return
         self._append_orange("[校验] 开始：", end="")
-        self._cd_start()
+        self._cd_start("calib2")
         self.bridge.calib_capture(self._calib_dev, 10.0)
         self._calib_count(10, idx)
 
