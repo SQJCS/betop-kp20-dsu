@@ -404,8 +404,8 @@ class App:
         tk.Checkbutton(
             btns, text="开机自动启动（托盘运行，不显示窗口）",
             variable=self.auto_var, command=self.toggle_autostart,
-            bg=BG, fg=MUTED, activebackground=BG, activeforeground=FG,
-            selectcolor=CARD, bd=0, highlightthickness=0,
+            bg=BG, fg="#ffffff", activebackground=BG, activeforeground="#ffffff",
+            selectcolor="#ffffff", bd=0, highlightthickness=0,
             font=("Segoe UI", 9), cursor="hand2").pack(side="left", padx=(16, 0))
 
         topcard = tk.Frame(self.root, bg=CARD)
@@ -533,7 +533,7 @@ class App:
         ax1.grid(row=0, column=0, sticky="w")
         Tooltip(ax1, "按提示做六个动作，自动推算手柄轴向校准体感方向，并进行左右以及侧倾补偿，以及校验陀螺量程。")
         tk.Label(axrow, text="←如果体感方向完全错乱点击此按钮进行重定向", font=("Segoe UI", 9),
-                 fg=MUTED, bg=CARD).grid(row=0, column=1, sticky="w", padx=(10, 0))
+                 fg="#ffffff", bg=CARD).grid(row=0, column=1, sticky="w", padx=(10, 0))
         lf = tk.Frame(axrow, bg=CARD)
         lf.grid(row=1, column=0, sticky="w", pady=(6, 0))
         lf.configure(width=140, height=22)
