@@ -1272,15 +1272,21 @@ class Bridge:
             ok = True
             self.log("[标定] axis_order=%s axis_sign=%s" % (order, sign))
             try:
-                dps = self._solve_scale_for_mapping(c.get("rows") or [], order, sign)
-                if dps and 200.0 < dps < 5000.0:
-                    dps = int(round(dps / 50.0) * 50)
-                    self.set_device_setting(key, "gyro_dps", float(dps), save=False)
-                    self.log("[标定] 量程约 %d °/s，已写入" % dps)
+                info = self._solve_scale_for_mapping(c.get("rows") or [], order, sign)
+                if info:
+                    raw_dps, den, npts = info
+                    self.log("[标定] 量程解算: %.0f °/s (样本 %d, den=%.3g)"
+                             % (raw_dps, npts, den))
+                    if 200.0 < raw_dps < 5000.0:
+                        dps = int(round(raw_dps / 50.0) * 50)
+                        self.set_device_setting(key, "gyro_dps", float(dps), save=False)
+                        self.log("[标定] 量程约 %d °/s，已写入" % dps)
+                    else:
+                        self.log("[标定] 量程超出合理范围，保持当前值")
                 else:
-                    self.log("[标定] 量程解算失败，保持当前值")
-            except Exception:
-                pass
+                    self.log("[标定] 量程解算失败：样本不足或转动太小")
+            except Exception as e:
+                self.log("[标定] 量程解算出错: %r" % (e,))
             # 第 6 段：纯侧倾，估算 roll 漏到 yaw 的比例
             try:
                 if len(c.get("segments") or []) >= 6:
@@ -1408,7 +1414,7 @@ class Bridge:
         s_rad = abs(num) / den      # 映射可能带镜像，取幅值
         if s_rad <= 0:
             return None
-        return s_rad * 180.0 / math.pi * 32768.0
+        return s_rad * 180.0 / math.pi * 32768.0, den, len(pts)
 
     @staticmethod
     def _solve_axis_matrix(rows):
