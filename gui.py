@@ -500,10 +500,11 @@ class App:
                      row=7, column=0, columnspan=3, sticky="w", padx=14, pady=(10, 2))
         axrow.grid(row=8, column=0, columnspan=3, sticky="w", padx=14, pady=(2, 6))
         ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
-                        bg="#2563eb", fg="#ffffff", activebackground="#1d4ed8",
-                        activeforeground="#ffffff", relief="raised", bd=2,
-                        highlightthickness=1, highlightbackground="#93c5fd",
+                        bg="#5b9bf8", fg="#0b1a30", activebackground="#7fb3fa",
+                        activeforeground="#0b1a30", relief="solid", bd=1,
+                        highlightthickness=1, highlightbackground="#9cc3f5",
                         padx=10, pady=3, cursor="hand2", command=self.start_axis_calib)
+        self.axis_btn = ax1
         ax1.grid(row=0, column=0, sticky="w")
         Tooltip(ax1, "按提示做六个动作，自动推算手柄轴向校准体感方向，并进行左右以及侧倾补偿，以及校验陀螺量程。")
         tk.Label(axrow, text="←如果体感方向完全错乱点击此按钮进行重定向", font=("Segoe UI", 9),
@@ -553,10 +554,13 @@ class App:
         IconButton(card, "↺", lambda: self.reset_setting("gyro_dps"),
                    tip="恢复这一项的默认值").grid(
                        row=12, column=2, sticky="w", padx=(10, 0), pady=2)
-        self.calib_link = tk.Label(card, text="自动校验量程", font=("Segoe UI", 9, "underline"),
-                                   fg="#38bdf8", bg=CARD, cursor="hand2")
-        self.calib_link.grid(row=12, column=3, sticky="w", padx=(10, 0), pady=2)
-        self.calib_link.bind("<Button-1>", lambda _e: self.start_gyro_calib())
+        self.calib_btn = tk.Button(card, text="🎯  自动校验量程", font=("Segoe UI", 8, "bold"),
+                                   bg="#3a4358", fg=FG, activebackground="#4a566e",
+                                   activeforeground=FG, relief="solid", bd=1,
+                                   highlightthickness=1, highlightbackground="#5a6f8a",
+                                   padx=8, pady=2, cursor="hand2",
+                                   command=self.start_gyro_calib)
+        self.calib_btn.grid(row=12, column=3, sticky="w", padx=(10, 0), pady=2)
         Tooltip(self.calib_link, "按提示做三步测量，自动估算陀螺量程；\n如果经过自动标定轴向校准后还有问题，可以先试试这个自动校验量程，\n如果还有问题则只能根据实际情况微调左边的滑动条。")
         crow = tk.Frame(card, bg=CARD)
         crow.grid(row=13, column=0, columnspan=3, sticky="w", padx=14, pady=(8, 10))
@@ -602,6 +606,8 @@ class App:
         btns.pack(fill="x", padx=20, pady=(4, 8))
         self.btn_start = self._button(btns, "启动", self.start, ACCENT)
         self.btn_start.pack(side="left")
+        self.btn_start.configure(relief="raised", bd=2, highlightthickness=1,
+                                 highlightbackground="#7fb3fa")
         self.btn_stop = self._button(btns, "停止", self.stop, "#b91c1c")
         self.btn_stop.pack(side="left", padx=8)
         data_btn = self._button(btns, "数据目录", self.open_dir, "#3a4358")
@@ -1058,6 +1064,23 @@ class App:
         Tooltip(c, text)
         return c
 
+    def stop_axis_calib(self):
+        self._calib_token = getattr(self, "_calib_token", 0) + 1
+        try:
+            self.bridge.cancel_gyro_calib()
+        except Exception:
+            pass
+        self._restore_axis_btn()
+        self._append_orange("[标定] 已停止轴向标定")
+
+    def _restore_axis_btn(self):
+        try:
+            self.axis_btn.configure(text="🎯  自动标定轴向", bg="#5b9bf8",
+                                    fg="#0b1a30", activebackground="#7fb3fa",
+                                    command=self.start_axis_calib)
+        except Exception:
+            pass
+
     def start_gyro_calib(self):
         dev = self._ensure_active_pad()
         if not dev:
@@ -1220,6 +1243,12 @@ class App:
         self._calib_run_token = self._calib_token
         self.bridge.start_gyro_calib(dev)
         self._calib_dev = dev
+        try:
+            self.axis_btn.configure(text="■  停止标定", bg="#ea580c", fg="#ffffff",
+                                    activebackground="#c2410c",
+                                    command=self.stop_axis_calib)
+        except Exception:
+            pass
         self._axis_phases = [
             ("flat", "请将手柄平放在桌面上（按键朝上），保持完全静止", 3, 2),
             ("left", "请保持平放，原地反复向左转，再回正", 5, 6),
@@ -1267,6 +1296,7 @@ class App:
 
     def _on_axis_done(self, ok):
         def finish():
+            self._restore_axis_btn()
             if ok:
                 self._mark_preset_dirty()
                 self._append_orange("[标定] 轴向已应用。若方向不对，点「重置轴向映射」。")
