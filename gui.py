@@ -499,11 +499,11 @@ class App:
                  anchor="w", justify="left", wraplength=720).grid(
                      row=7, column=0, columnspan=3, sticky="w", padx=14, pady=(10, 2))
         axrow.grid(row=8, column=0, columnspan=3, sticky="w", padx=14, pady=(2, 6))
-        ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 10, "bold"),
-                        bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
-                        activeforeground="#ffffff", relief="solid", bd=1,
-                        highlightthickness=1, highlightbackground="#5a6f8a",
-                        padx=14, pady=5, cursor="hand2", command=self.start_axis_calib)
+        ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
+                        bg="#2563eb", fg="#ffffff", activebackground="#1d4ed8",
+                        activeforeground="#ffffff", relief="raised", bd=2,
+                        highlightthickness=1, highlightbackground="#93c5fd",
+                        padx=10, pady=3, cursor="hand2", command=self.start_axis_calib)
         ax1.grid(row=0, column=0, sticky="w")
         Tooltip(ax1, "按提示做六个动作，自动推算手柄轴向校准体感方向，并进行左右以及侧倾补偿，以及校验陀螺量程。")
         tk.Label(axrow, text="←如果体感方向完全错乱点击此按钮进行重定向", font=("Segoe UI", 9),
