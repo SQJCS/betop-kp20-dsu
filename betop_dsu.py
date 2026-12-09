@@ -1989,19 +1989,6 @@ class Bridge:
         gyro[yaw_idx] *= float(c.get("yaw_gain", 1.0))
         gyro[0] *= float(c.get("pitch_gain", 1.0))
 
-        lc = float(sc.get("lean_comp", 0.0))
-        yc = float(sc.get("yaw_comp", 0.0))
-        yac = float(sc.get("yaw_abs_comp", 0.0))
-        if lc or yc or yac:
-            g0, g1, g2 = gyro[0], gyro[1], gyro[2]
-            if yc:
-                g0 -= yc * g1
-            if yac:
-                g0 -= yac * abs(g1)
-            if lc:
-                g1 -= lc * g2
-            gyro[0], gyro[1] = g0, g1
-
         lean = float(c.get("lean_gain", 0.0))
         if lean:
             ux, uy, uz = -accel[0], accel[2], -accel[1]
@@ -2016,6 +2003,19 @@ class Bridge:
         # 槽位参数：灵敏度、上下分开增益、平滑（全部按槽位保存）
         gyro[0] *= float(sc["pitch_gain"])
         gyro[yaw_idx] *= float(sc["yaw_gain"])
+
+        lc = float(sc.get("lean_comp", 0.0))
+        yc = float(sc.get("yaw_comp", 0.0))
+        yac = float(sc.get("yaw_abs_comp", 0.0))
+        if lc or yc or yac:
+            g0, g1, g2 = gyro[0], gyro[1], gyro[2]
+            if yc:
+                g0 -= yc * g1
+            if yac:
+                g0 -= yac * abs(g1)
+            if lc:
+                g1 -= lc * g2
+            gyro[0], gyro[1] = g0, g1
 
 
         smooth = max(float(c.get("smooth", 0.0)), float(sc["smooth"]))
