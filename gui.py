@@ -1186,7 +1186,7 @@ class App:
             self._cd_clear()
             txt = " %d%s" % (n, getattr(self, "_cd_suffix", ""))
             self.log.insert("end-1c", txt,
-                            (getattr(self, "_cd_tag", "calib"), "cd_text"))
+                            ("orange", "cd_text"))
         else:
             self.log.insert("end", " %d" % n, (getattr(self, "_cd_tag", "calib"),))
         self.log.see("end")
