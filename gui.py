@@ -1459,7 +1459,7 @@ class App:
             self.btn_stop.configure(state="normal", bg="#b91c1c", fg="#ffffff",
                                     disabledforeground="#8a6a6a")
         else:
-            self.btn_start.configure(state="normal", bg=ACCENT, fg="#0b0f18")
+            self.btn_start.configure(state="normal", bg="#2563eb", fg="#ffffff")
             self.btn_stop.configure(state="disabled", bg="#5a3333",
                                     disabledforeground="#9a8080")
 
