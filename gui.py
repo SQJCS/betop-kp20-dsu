@@ -1192,9 +1192,9 @@ class App:
             self.select_slot(slot)
             return self._active_key()
         if pads:
-            self._flash("当前槽位没有手柄，请先切到手柄所在槽位", "#f59e0b")
+            self._append_orange("[系统] 当前槽位没有手柄，请先切到手柄所在槽位")
         else:
-            self._flash("没有检测到手柄", "#f59e0b")
+            self._append_orange("[系统] 没有检测到手柄")
         return ""
 
     def start_axis_calib(self):
@@ -1360,7 +1360,7 @@ class App:
             return
         n = self.bridge.reset_all_calibrations()
         if not n:
-            self._flash("没有检测到手柄", "#f59e0b")
+            self._append_orange("[系统] 没有检测到手柄")
             return
         self._mark_preset_dirty()
         self.refresh_setting_ui()
