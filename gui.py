@@ -207,10 +207,11 @@ class IconButton(tk.Canvas):
 class Tooltip:
     """鼠标悬停显示说明。"""
 
-    def __init__(self, widget, text, color=None):
+    def __init__(self, widget, text, color=None, warn=None):
         self.widget = widget
         self.text = text
         self.color = color
+        self.warn = warn
         self.tip = None
         widget.bind("<Enter>", self.show, add="+")
         widget.bind("<Leave>", self.hide, add="+")
@@ -230,6 +231,10 @@ class Tooltip:
         tk.Label(self.tip, text=self.text, justify="left", bg="#1b2438",
                  fg=self.color or FG, bd=1, relief="solid", padx=8, pady=5,
                  font=("Segoe UI", 9), wraplength=560).pack()
+        if self.warn:
+            tk.Label(self.tip, text=self.warn, justify="left", bg="#1b2438",
+                     fg="#ff6b6b", bd=1, relief="solid", padx=8, pady=5,
+                     font=("Segoe UI", 9), wraplength=560).pack()
 
     def hide(self, _event=None):
         if self.tip is not None:
@@ -405,7 +410,8 @@ class App:
                        padx=12, pady=3, cursor="hand2",
                        command=self.reset_all_calibration_all)
         b3.pack(side="left", padx=(8, 0))
-        Tooltip(b3, "如果已经调好了所有设备的校准数据，请谨慎点击，\n重置后可能会导致手柄体感出现错乱、不跟手、自动偏移等问题。", color="#ff6b6b")
+        Tooltip(b3, "清除所有已连接槽位的轴向映射、侧倾/左右补偿和陀螺量程",
+                    warn="如果已经调好了所有设备的校准数据，请谨慎点击，\n重置后可能会导致手柄体感出现错乱、不跟手、自动偏移等问题。")
         card = tk.Frame(self.root, bg=CARD)
         card.grid_columnconfigure(0, minsize=140)
         card.grid_columnconfigure(1, minsize=300)
