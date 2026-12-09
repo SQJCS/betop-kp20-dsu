@@ -500,9 +500,9 @@ class App:
                      row=7, column=0, columnspan=3, sticky="w", padx=14, pady=(10, 2))
         axrow.grid(row=8, column=0, columnspan=3, sticky="w", padx=14, pady=(2, 6))
         ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
-                        bg="#5b9bf8", fg="#0b1a30", activebackground="#7fb3fa",
-                        activeforeground="#0b1a30", relief="solid", bd=1,
-                        highlightthickness=1, highlightbackground="#9cc3f5",
+                        bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
+                        activeforeground="#ffffff", relief="solid", bd=1,
+                        highlightthickness=1, highlightbackground="#4a5f7a",
                         padx=10, pady=3, cursor="hand2", command=self.start_axis_calib)
         self.axis_btn = ax1
         ax1.grid(row=0, column=0, sticky="w")
@@ -604,7 +604,7 @@ class App:
 
         btns = tk.Frame(self.root, bg=BG)
         btns.pack(fill="x", padx=20, pady=(4, 8))
-        self.btn_start = self._button(btns, "启动", self.start, ACCENT)
+        self.btn_start = self._button(btns, "启动", self.start, "#2563eb")
         self.btn_start.pack(side="left")
         self.btn_start.configure(relief="raised", bd=2, highlightthickness=1,
                                  highlightbackground="#7fb3fa")
@@ -1075,8 +1075,9 @@ class App:
 
     def _restore_axis_btn(self):
         try:
-            self.axis_btn.configure(text="🎯  自动标定轴向", bg="#5b9bf8",
-                                    fg="#0b1a30", activebackground="#7fb3fa",
+            self.axis_btn.configure(text="🎯  自动标定轴向", bg="#2b3a4a",
+                                    fg="#d9ecff", activebackground="#37495c",
+                                    activeforeground="#ffffff",
                                     command=self.start_axis_calib)
         except Exception:
             pass
