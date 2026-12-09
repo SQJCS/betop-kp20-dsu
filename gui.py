@@ -485,7 +485,7 @@ class App:
             ("pitch_gain", "上下 X 灵敏度", 0.2, 3.0, 0.05, 2),
             ("yaw_gain", "左右 Y 灵敏度", 0.2, 3.0, 0.05, 2),
             ("pitch_zero_deg", "姿势零点", -90.0, 90.0, 1.0, 0),
-            ("smooth", "平滑", 0.0, 0.95, 0.05, 2),
+            ("smooth", "平滑", 0.0, 0.6, 0.05, 2),
         ]
         for i, (key, label, lo, hi, step, dec) in enumerate(specs):
             lf = tk.Frame(card, bg=CARD)
