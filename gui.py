@@ -747,6 +747,14 @@ class App:
         try:
             self.root.geometry(g)
             self.root.update_idletasks()
+            # 扣除标题栏/边框，避免底部超出屏幕
+            extra = max(0, self.root.winfo_rooty() - self.root.winfo_y())
+            if extra and self.root.winfo_height() + extra > self.root.winfo_screenheight():
+                self.root.geometry("%dx%d+%d+0" % (
+                    self.root.winfo_width(),
+                    self.root.winfo_screenheight() - extra,
+                    self.root.winfo_x()))
+                self.root.update_idletasks()
             w, h = self.root.winfo_width(), self.root.winfo_height()
             x, y = self.root.winfo_x(), self.root.winfo_y()
             sw = self.root.winfo_screenwidth()
