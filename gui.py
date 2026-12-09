@@ -408,19 +408,6 @@ class App:
             font=("Segoe UI", 9), cursor="hand2", anchor="w")
         self.auto_btn.pack(side="left", padx=(16, 0))
 
-    def _auto_label(self):
-        state = "开" if self._auto_state else "关"
-        return "开机自启（开机运行自启后将在托盘运行，不显示窗口）：%s" % state
-
-    def _toggle_autostart_btn(self):
-        self.auto_var.set(not self._auto_state)
-        self.toggle_autostart()
-        self._auto_state = bool(self.auto_var.get())
-        try:
-            self.auto_btn.configure(text=self._auto_label())
-        except Exception:
-            pass
-
         topcard = tk.Frame(self.root, bg=CARD)
         topcard.pack(fill="x", padx=20, pady=(8, 0))
         self.state_lbl = tk.Label(topcard, text="● 已停止", font=("Segoe UI", 11, "bold"),
@@ -745,6 +732,19 @@ class App:
 
     def _ui_path(self):
         return os.path.join(data_dir(), "ui.json")
+
+    def _auto_label(self):
+        state = "开" if self._auto_state else "关"
+        return "开机自启（开机运行自启后将在托盘运行，不显示窗口）：%s" % state
+
+    def _toggle_autostart_btn(self):
+        self.auto_var.set(not self._auto_state)
+        self.toggle_autostart()
+        self._auto_state = bool(self.auto_var.get())
+        try:
+            self.auto_btn.configure(text=self._auto_label())
+        except Exception:
+            pass
 
     def _restore_geometry(self):
         default = "720x860"
