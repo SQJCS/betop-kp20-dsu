@@ -550,7 +550,7 @@ class App:
         Tooltip(link, "只清除自动标定的轴向映射，也就是校准后的体感方向，恢复内置的轴映射；\n"
                       "不改变补偿和量程。")
         for i, (key, label, lo, hi, step, dec) in enumerate([
-                ("lean_comp", "侧倾补偿", -0.5, 0.5, 0.01, 3),
+                ("lean_comp", "侧倾补偿", -1.5, 1.5, 0.01, 3),
                 ("yaw_comp", "左右补偿", -0.5, 0.5, 0.01, 3),
                 ("yaw_abs_comp", "转向补偿", -0.5, 0.5, 0.01, 3)]):
             lf = tk.Frame(card, bg=CARD)

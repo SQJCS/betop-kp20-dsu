@@ -924,7 +924,7 @@ class Bridge:
         "pitch_gain": (0.2, 3.0), "yaw_gain": (0.2, 3.0),
         "pitch_up_gain": (0.2, 3.0), "pitch_down_gain": (0.2, 3.0),
         "pitch_zero_deg": (-90.0, 90.0), "smooth": (0.0, 0.95),
-        "gyro_dps": (0.0, 4000.0), "lean_comp": (-0.5, 0.5), "yaw_comp": (-0.5, 0.5), "yaw_abs_comp": (-0.5, 0.5),
+        "gyro_dps": (0.0, 4000.0), "lean_comp": (-1.5, 1.5), "yaw_comp": (-0.5, 0.5), "yaw_abs_comp": (-0.5, 0.5),
     }
     # 兼容旧名
     SLOT_DEFAULTS = DEVICE_DEFAULTS
@@ -1314,7 +1314,7 @@ class Bridge:
                         out = [sign[i] * mean[i] for i in range(3)]
                         out = [out[order[i]] for i in range(3)]
                         if abs(out[2]) > 1e-3:
-                            k = max(-0.5, min(0.5, out[1] / out[2]))
+                            k = max(-1.5, min(1.5, out[1] / out[2]))
                             gain = 1.0
                             with self.pads_lock:
                                 for pad in self.pads:
@@ -1586,7 +1586,7 @@ class Bridge:
                     out = [sign[i] * mean[i] for i in range(3)]
                     out = [out[order[i]] for i in range(3)]
                     if abs(out[2]) > 1e-3:
-                        k = max(-0.5, min(0.5, out[1] / out[2]))
+                        k = max(-1.5, min(1.5, out[1] / out[2]))
         if k is not None:
             self.set_device_setting(key, "lean_comp", round(k, 3), save=False)
         if done:
