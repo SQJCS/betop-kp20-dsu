@@ -593,9 +593,10 @@ class App:
             side="left", padx=(4, 0))
         self._button(pframe, "删除", self.delete_preset, "#3a4358").pack(
             side="left", padx=(4, 0))
-        self.pframe = pframe
-        self.saved_lbl = tk.Label(card, text="", font=("Segoe UI", 9),
+        self.saved_lbl = tk.Label(pframe, text="", font=("Segoe UI", 9),
                                   fg=GREEN, bg=CARD, anchor="w")
+        self.saved_lbl.pack(side="left", padx=(12, 0))
+        self.pframe = pframe
 
         btns = tk.Frame(self.root, bg=BG)
         btns.pack(fill="x", padx=20, pady=(4, 8))
@@ -954,22 +955,18 @@ class App:
                                parent=self.root)
 
     def _flash(self, text, color=None):
-        text = text if len(text) <= 16 else text[:15] + "…"
-        self.saved_lbl.configure(text=text, fg=color or GREEN)
+        """在方案栏「删除」按钮后显示简短提示。"""
         try:
-            x = self.pframe.winfo_x() + self.pframe.winfo_width() + 8
-            y = self.pframe.winfo_y() + 4
-            self.saved_lbl.place(x=x, y=y, anchor="nw")
-            self.saved_lbl.lift()
-        except tk.TclError:
+            self.saved_lbl.configure(text=text, fg=color or GREEN)
+            if getattr(self, "_flash_job", None):
+                try:
+                    self.root.after_cancel(self._flash_job)
+                except Exception:
+                    pass
+            self._flash_job = self.root.after(
+                2500, lambda: self.saved_lbl.configure(text=""))
+        except Exception:
             pass
-        if getattr(self, "_flash_job", None):
-            try:
-                self.root.after_cancel(self._flash_job)
-            except Exception:
-                pass
-        self._flash_job = self.root.after(
-            2200, lambda: self.saved_lbl.configure(text=""))
 
     def save_preset(self):
         name = self.preset_var.get().strip()
