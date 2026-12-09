@@ -1212,7 +1212,7 @@ class App:
         line = mask_sensitive(line)
         self.log.configure(state="normal")
         self.log.insert("end", line + end, ("orange",))
-        self.log.tag_configure("orange", foreground="#38bdf8")
+        self.log.tag_configure("orange", foreground="#f8fafc")
         try:
             lines = int(self.log.index("end-1c").split(".")[0])
             if lines > 500:
