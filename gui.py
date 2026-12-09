@@ -405,7 +405,7 @@ class App:
             btns, text="开机自启（开机运行自启后将在托盘运行，不显示窗口）",
             variable=self.auto_var, command=self.toggle_autostart,
             bg=BG, fg="#ffffff", activebackground=BG, activeforeground="#ffffff",
-            selectcolor="#000000", bd=0, highlightthickness=0,
+            selectcolor=BG, bd=0, highlightthickness=0,
             font=("Segoe UI", 9), cursor="hand2").pack(side="left", padx=(16, 0))
 
         topcard = tk.Frame(self.root, bg=CARD)
