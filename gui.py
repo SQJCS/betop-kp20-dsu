@@ -383,6 +383,33 @@ class App:
         tk.Label(box, text="Switch 手柄体感桥 · DSU/Cemuhook", font=("Segoe UI", 9),
                  fg=MUTED, bg=BG).pack(anchor="w")
 
+        btns = tk.Frame(self.root, bg=BG)
+        btns.pack(fill="x", padx=20, pady=(4, 8))
+        self.btn_start = self._button(btns, "启动", self.start, "#2563eb")
+        self.btn_start.pack(side="left")
+        self.btn_start.configure(relief="raised", bd=2, highlightthickness=1,
+                                 highlightbackground="#93c5fd",
+                                 bg="#2563eb", fg="#ffffff",
+                                 activebackground="#1d4ed8",
+                                 activeforeground="#ffffff")
+        self.btn_stop = self._button(btns, "停止", self.stop, "#b91c1c")
+        self.btn_stop.pack(side="left", padx=8)
+        self.btn_stop.configure(relief="raised", bd=2, highlightthickness=1,
+                                highlightbackground="#f19a9a")
+        data_btn = self._button(btns, "数据目录", self.open_dir, "#3a4358")
+        data_btn.pack(side="left")
+        Tooltip(data_btn, "普通用户无需打开。\n用于备份配置，或反馈问题时查看 switchbridge.log。")
+
+        opts = tk.Frame(self.root, bg=BG)
+        opts.pack(fill="x", padx=20, pady=(0, 4))
+        self.auto_var = tk.BooleanVar(value=self._auto_state)
+        tk.Checkbutton(
+            opts, text="开机自动启动（托盘运行，不显示窗口）",
+            variable=self.auto_var, command=self.toggle_autostart,
+            bg=BG, fg=MUTED, activebackground=BG, activeforeground=FG,
+            selectcolor=CARD, bd=0, highlightthickness=0,
+            font=("Segoe UI", 9), cursor="hand2").pack(side="left")
+
         topcard = tk.Frame(self.root, bg=CARD)
         topcard.pack(fill="x", padx=20, pady=(8, 0))
         self.state_lbl = tk.Label(topcard, text="● 已停止", font=("Segoe UI", 11, "bold"),
@@ -610,33 +637,6 @@ class App:
                                   fg=GREEN, bg=CARD, anchor="w")
         self.saved_lbl.pack(side="left", padx=(12, 0))
         self.pframe = pframe
-
-        btns = tk.Frame(self.root, bg=BG)
-        btns.pack(fill="x", padx=20, pady=(4, 8))
-        self.btn_start = self._button(btns, "启动", self.start, "#2563eb")
-        self.btn_start.pack(side="left")
-        self.btn_start.configure(relief="raised", bd=2, highlightthickness=1,
-                                 highlightbackground="#93c5fd",
-                                 bg="#2563eb", fg="#ffffff",
-                                 activebackground="#1d4ed8",
-                                 activeforeground="#ffffff")
-        self.btn_stop = self._button(btns, "停止", self.stop, "#b91c1c")
-        self.btn_stop.pack(side="left", padx=8)
-        self.btn_stop.configure(relief="raised", bd=2, highlightthickness=1,
-                                highlightbackground="#f19a9a")
-        data_btn = self._button(btns, "数据目录", self.open_dir, "#3a4358")
-        data_btn.pack(side="left")
-        Tooltip(data_btn, "普通用户无需打开。\n用于备份配置，或反馈问题时查看 switchbridge.log。")
-
-        opts = tk.Frame(self.root, bg=BG)
-        opts.pack(fill="x", padx=20, pady=(0, 4))
-        self.auto_var = tk.BooleanVar(value=self._auto_state)
-        tk.Checkbutton(
-            opts, text="开机自动启动（托盘运行，不显示窗口）",
-            variable=self.auto_var, command=self.toggle_autostart,
-            bg=BG, fg=MUTED, activebackground=BG, activeforeground=FG,
-            selectcolor=CARD, bd=0, highlightthickness=0,
-            font=("Segoe UI", 9), cursor="hand2").pack(side="left")
 
         self.log = scrolledtext.ScrolledText(
             self.root, bg="#0b0f18", fg="#b9c6dc", insertbackground=FG,
