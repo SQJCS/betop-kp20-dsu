@@ -1001,6 +1001,12 @@ class Bridge:
                     break
         return True
 
+    def reset_all_calibrations(self):
+        keys = self.connected_keys()
+        for key in keys:
+            self.reset_device_calibration(key)
+        return len(keys)
+
     def reseed_device_defaults(self, key):
         entry = dict(self.devices.get(key) or {})
         st = dict(entry.get("settings") or {})

@@ -397,6 +397,14 @@ class App:
                        padx=12, pady=3, cursor="hand2", command=self.reset_every_slot)
         b2.pack(side="left", padx=(18, 0))
         Tooltip(b2, "把所有已连接槽位的灵敏度、姿势零点和平滑恢复默认，不影响轴向、补偿和量程")
+        b3 = tk.Button(tabs, text="⟲  重置所有槽位的校准数据", font=("Segoe UI", 9, "bold"),
+                       bg="#264653", fg="#d8f3ef", activebackground="#2f5a6b",
+                       activeforeground="#ffffff", relief="solid", bd=1,
+                       highlightthickness=1, highlightbackground="#3f7a8a",
+                       padx=12, pady=3, cursor="hand2",
+                       command=self.reset_all_calibration_all)
+        b3.pack(side="left", padx=(8, 0))
+        Tooltip(b3, "清除所有已连接槽位的轴向映射、侧倾/左右补偿和陀螺量程")
         card = tk.Frame(self.root, bg=CARD)
         card.grid_columnconfigure(0, minsize=140)
         card.grid_columnconfigure(1, minsize=300)
@@ -1331,6 +1339,16 @@ class App:
 
     def _refresh_axis_label(self):
         pass
+
+    def reset_all_calibration_all(self):
+        n = self.bridge.reset_all_calibrations()
+        if not n:
+            self._flash("没有检测到手柄", "#f59e0b")
+            return
+        self._mark_preset_dirty()
+        self.refresh_setting_ui()
+        self._append_orange("[校准] 已重置 %d 台设备的轴向、补偿和量程" % n)
+        self._flash("已重置全部校准")
 
     def reset_all_calibration(self):
         dev = self._ensure_active_pad()
