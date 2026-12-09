@@ -736,7 +736,8 @@ class App:
 
     def _restore_geometry(self):
         sh = self.root.winfo_screenheight()
-        default = "800x%d" % max(820, sh - 80)
+        sw = self.root.winfo_screenwidth()
+        default = "800x%d+%d+0" % (sh, max(0, (sw - 800) // 2))
         g = default
         try:
             with open(self._ui_path(), encoding="utf-8") as f:
