@@ -231,12 +231,12 @@ class Tooltip:
         box = tk.Frame(self.tip, bg="#1b2438", bd=1, relief="solid")
         box.pack()
         tk.Label(box, text=self.text, justify="left", bg="#1b2438",
-                 fg=self.color or FG, bd=0, padx=8,
-                 pady=(5, 2 if self.warn else 5),
-                 font=("Segoe UI", 9), wraplength=540).pack(anchor="w")
+                 fg=self.color or FG, bd=0, padx=8, pady=5,
+                 font=("Segoe UI", 9), wraplength=540).pack(
+                     anchor="w", pady=(0, 2) if self.warn else 0)
         if self.warn:
             tk.Label(box, text=self.warn, justify="left", bg="#1b2438",
-                     fg="#ff6b6b", bd=0, padx=8, pady=(0, 5),
+                     fg="#ff6b6b", bd=0, padx=8, pady=5,
                      font=("Segoe UI", 9), wraplength=540).pack(anchor="w")
 
     def hide(self, _event=None):
