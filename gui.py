@@ -766,6 +766,15 @@ class App:
         else:
             try:
                 self.root.state("zoomed")
+                self.root.update_idletasks()
+                max_h = self.root.winfo_height()
+                self.root.state("normal")
+                if max_h > 400:
+                    sw = self.root.winfo_screenwidth()
+                    self.root.geometry("800x%d+%d+0" % (
+                        max_h, max(0, (sw - 800) // 2)))
+                else:
+                    self.root.geometry(default)
                 return
             except Exception:
                 pass
