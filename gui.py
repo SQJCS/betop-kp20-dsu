@@ -577,7 +577,7 @@ class App:
                        bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
                        activeforeground="#fff0f0", relief="solid", bd=1,
                        highlightthickness=1, highlightbackground="#7a3a3a",
-                       width=28, padx=2, pady=3, cursor="hand2",
+                       width=20, padx=2, pady=3, cursor="hand2",
                        command=self.reset_all_calibration)
         cb.pack(side="left")
         Tooltip(cb, "清除自动标定轴向、侧倾/左右补偿和陀螺量程，恢复内置默认")
