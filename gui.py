@@ -499,11 +499,11 @@ class App:
                  anchor="w", justify="left", wraplength=720).grid(
                      row=7, column=0, columnspan=3, sticky="w", padx=14, pady=(10, 2))
         axrow.grid(row=8, column=0, columnspan=3, sticky="w", padx=14, pady=(2, 6))
-        ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 9, "bold"),
+        ax1 = tk.Button(axrow, text="🎯  自动标定轴向", font=("Segoe UI", 10, "bold"),
                         bg="#2b3a4a", fg="#d9ecff", activebackground="#37495c",
                         activeforeground="#ffffff", relief="solid", bd=1,
                         highlightthickness=1, highlightbackground="#4a5f7a",
-                        padx=10, pady=3, cursor="hand2", command=self.start_axis_calib)
+                        padx=13, pady=4, cursor="hand2", command=self.start_axis_calib)
         self.axis_btn = ax1
         ax1.grid(row=0, column=0, sticky="w")
         Tooltip(ax1, "按提示做六个动作，自动推算手柄轴向校准体感方向，并进行左右以及侧倾补偿，以及校验陀螺量程。")
@@ -521,7 +521,7 @@ class App:
             "体感的 X，Y，Z 轴的六个方向").pack(side="left", padx=(5, 0))
         link = tk.Label(axrow, text="重置", font=("Segoe UI", 9, "underline"),
                         fg="#38bdf8", bg=CARD, cursor="hand2")
-        link.grid(row=1, column=1, sticky="w", padx=(8, 0), pady=(6, 0))
+        link.grid(row=1, column=1, sticky="w", padx=(26, 0), pady=(6, 0))
         link.bind("<Button-1>", lambda _e: self.reset_axis())
         Tooltip(link, "只清除自动标定的轴向映射，也就是校准后的体感方向，恢复内置的轴映射；\n"
                       "不改变补偿和量程。")
