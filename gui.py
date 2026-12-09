@@ -521,7 +521,7 @@ class App:
             "体感的 X，Y，Z 轴的六个方向").pack(side="left", padx=(5, 0))
         link = tk.Label(axrow, text="重置", font=("Segoe UI", 9, "underline"),
                         fg="#38bdf8", bg=CARD, cursor="hand2")
-        link.grid(row=1, column=1, sticky="w", padx=(11, 0), pady=(6, 0))
+        link.grid(row=1, column=1, sticky="w", padx=(13, 0), pady=(6, 0))
         link.bind("<Button-1>", lambda _e: self.reset_axis())
         Tooltip(link, "只清除自动标定的轴向映射，也就是校准后的体感方向，恢复内置的轴映射；\n"
                       "不改变补偿和量程。")
