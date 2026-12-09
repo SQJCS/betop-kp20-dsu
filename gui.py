@@ -518,7 +518,7 @@ class App:
                  bg=CARD).pack(side="left")
         self._info_badge(
             lf,
-            "体感的 x, y, z 轴的六个方向").pack(side="left", padx=(5, 0))
+            "体感的 X，Y，Z 轴的六个方向").pack(side="left", padx=(5, 0))
         link = tk.Label(axrow, text="重置", font=("Segoe UI", 9, "underline"),
                         fg="#38bdf8", bg=CARD, cursor="hand2")
         link.grid(row=1, column=1, sticky="w", padx=(8, 0), pady=(6, 0))
