@@ -509,13 +509,19 @@ class App:
         Tooltip(ax1, "按提示做六个动作，自动推算手柄轴向校准体感方向，并进行左右以及侧倾补偿，以及校验陀螺量程。")
         tk.Label(axrow, text="←如果体感方向完全错乱点击此按钮进行重定向", font=("Segoe UI", 9),
                  fg=MUTED, bg=CARD).grid(row=0, column=1, sticky="w", padx=(10, 0))
-        ax2 = tk.Button(axrow, text="重置轴向映射", font=("Segoe UI", 9),
+        tk.Label(axrow, text="轴向映射", font=("Segoe UI", 9), fg=MUTED,
+                 bg=CARD).grid(row=1, column=0, sticky="w", pady=(6, 0))
+        self._info_badge(
+            axrow,
+            "只清除自动标定的轴向映射，也就是校准后的体感方向，恢复内置的轴映射；\n"
+            "不改变补偿和量程。").grid(
+                row=1, column=1, sticky="w", padx=(5, 0), pady=(6, 0))
+        ax2 = tk.Button(axrow, text="重置", font=("Segoe UI", 9),
                         bg="#3a4358", fg=FG, activebackground="#4a566e",
                         activeforeground=FG, relief="solid", bd=1,
                         highlightthickness=1, highlightbackground="#5a6f8a",
-                        padx=8, pady=3, cursor="hand2", command=self.reset_axis)
-        ax2.grid(row=1, column=0, sticky="w", pady=(6, 0))
-        Tooltip(ax2, "只清除自动标定的轴向映射，也就是校准后的体感方向，恢复内置的轴映射；\n不改变补偿和量程。")
+                        padx=10, pady=3, cursor="hand2", command=self.reset_axis)
+        ax2.grid(row=1, column=2, sticky="w", padx=(8, 0), pady=(6, 0))
         for i, (key, label, lo, hi, step, dec) in enumerate([
                 ("lean_comp", "侧倾补偿", -0.5, 0.5, 0.01, 3),
                 ("yaw_comp", "左右补偿", -0.5, 0.5, 0.01, 3)]):
