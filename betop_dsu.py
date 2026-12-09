@@ -1990,14 +1990,17 @@ class Bridge:
         gyro[0] *= float(c.get("pitch_gain", 1.0))
 
         lc = float(sc.get("lean_comp", 0.0))
-        if lc:
-            gyro[1] -= lc * gyro[2]
         yc = float(sc.get("yaw_comp", 0.0))
-        if yc:
-            gyro[0] -= yc * gyro[1]
         yac = float(sc.get("yaw_abs_comp", 0.0))
-        if yac:
-            gyro[0] -= yac * abs(gyro[1])
+        if lc or yc or yac:
+            g0, g1, g2 = gyro[0], gyro[1], gyro[2]
+            if yc:
+                g0 -= yc * g1
+            if yac:
+                g0 -= yac * abs(g1)
+            if lc:
+                g1 -= lc * g2
+            gyro[0], gyro[1] = g0, g1
 
         lean = float(c.get("lean_gain", 0.0))
         if lean:
