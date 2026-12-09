@@ -488,7 +488,7 @@ class App:
                         padx=20, pady=8, cursor="hand2", command=self.start_axis_calib)
         ax1.grid(row=0, column=0, sticky="w")
         Tooltip(ax1, "按提示做六个动作，自动推算手柄轴向并补偿侧倾")
-        tk.Label(axrow, text="←如果体感方向完全错乱点击此按钮", font=("Segoe UI", 9),
+        tk.Label(axrow, text="←如果体感方向完全错乱点击此按钮进行重定向", font=("Segoe UI", 9),
                  fg=MUTED, bg=CARD).grid(row=0, column=1, sticky="w", padx=(10, 0))
         ax2 = tk.Button(axrow, text="重置轴向映射", font=("Segoe UI", 9),
                         bg="#3a4358", fg=FG, activebackground="#4a566e",
