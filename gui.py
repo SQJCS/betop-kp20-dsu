@@ -1417,6 +1417,11 @@ class App:
         dev = self._ensure_active_pad()
         if not dev:
             return
+        if not messagebox.askyesno(
+                "重置当前槽位校准数据",
+                "将清除当前槽位的轴向映射、补偿和量程，并恢复内置预设，确定继续？",
+                parent=self.root):
+            return
         self.bridge.reset_device_calibration(dev)
         self._mark_preset_dirty()
         self.refresh_setting_ui()
@@ -1426,6 +1431,11 @@ class App:
         dev = self._active_key()
         if not dev:
             self._warn_no_pad()
+            return
+        if not messagebox.askyesno(
+                "重置轴向映射",
+                "将清除自动标定的轴向映射，恢复内置轴映射，确定继续？",
+                parent=self.root):
             return
         self.bridge.clear_axis(dev)
         self._mark_preset_dirty()
@@ -1447,6 +1457,11 @@ class App:
         dev = self._active_key()
         if not dev:
             self._warn_no_pad()
+            return
+        if not messagebox.askyesno(
+                "重置当前槽位参数",
+                "将把当前槽位的灵敏度、姿势零点和平滑恢复默认，确定继续？",
+                parent=self.root):
             return
         self.bridge.reset_device_settings(dev)
         self._mark_preset_dirty()
