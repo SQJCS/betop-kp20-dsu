@@ -26,6 +26,6 @@
   "_device": "VID_057E&PID_2009",
   "_product": "BTP-KP20D NS WIRED",
   "gyro_dps": 1000.0,
-  "lean_comp": -0.449,
+  "lean_comp": -0.45,
   "yaw_comp": 0.01
 }
