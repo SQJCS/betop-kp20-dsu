@@ -918,7 +918,7 @@ class Bridge:
         "pitch_gain": 1.0, "yaw_gain": 1.0,
         "pitch_up_gain": 1.0, "pitch_down_gain": 1.0,
         "pitch_zero_deg": 0.0, "smooth": 0.0,
-        "gyro_dps": 0.0, "lean_comp": 0.0, "yaw_comp": 0.0, "yaw_abs_comp": 0.0,
+        "gyro_dps": 2000.0, "lean_comp": 0.0, "yaw_comp": 0.0, "yaw_abs_comp": 0.0,
     }
     DEVICE_RANGES = {
         "pitch_gain": (0.2, 3.0), "yaw_gain": (0.2, 3.0),
