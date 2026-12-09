@@ -1405,7 +1405,7 @@ class Bridge:
             den += pv[0] ** 2 + pv[1] ** 2 + pv[2] ** 2
         if den <= 1e-9:
             return None
-        s_rad = num / den
+        s_rad = abs(num) / den      # 映射可能带镜像，取幅值
         if s_rad <= 0:
             return None
         return s_rad * 180.0 / math.pi
