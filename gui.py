@@ -885,7 +885,7 @@ class App:
     def _apply_setting(self, key, value):
         dev = self._active_key()
         if not dev:
-            self._flash("该槽位没有手柄", "#f59e0b")
+            self._warn_no_pad()
             return None
         self._mark_preset_dirty()
         return self.bridge.set_device_setting(dev, key, value)
@@ -937,7 +937,7 @@ class App:
         value = self.preset_var.get()
         if value == PRESET_NEW:
             if not (self.bridge.status().get("pads") or []):
-                self._flash("没有手柄，不能新建方案", "#f59e0b")
+                self._warn_no_pad()
                 self.preset_var.set(self.bridge.active_preset_name() or "")
                 return
             self.save_preset_as()
@@ -948,15 +948,28 @@ class App:
             self._flash(f"已加载「{value}」")
             self._append(f"[系统] 已加载方案: {value}")
 
+    def _warn_no_pad(self):
+        messagebox.showwarning("没有检测到手柄",
+                               "没有检测到手柄，请先连接手柄并启动。",
+                               parent=self.root)
+
     def _flash(self, text, color=None):
-        """统一把提示输出到日志栏，保留原来的成功/警告颜色。"""
+        text = text if len(text) <= 16 else text[:15] + "…"
+        self.saved_lbl.configure(text=text, fg=color or GREEN)
         try:
-            if color == "#f59e0b":
-                self._append_orange("[提示] " + text)
-            else:
-                self._append_colored("[提示] " + text, color or GREEN)
-        except Exception:
+            x = self.pframe.winfo_x() + self.pframe.winfo_width() + 8
+            y = self.pframe.winfo_y() + 4
+            self.saved_lbl.place(x=x, y=y, anchor="nw")
+            self.saved_lbl.lift()
+        except tk.TclError:
             pass
+        if getattr(self, "_flash_job", None):
+            try:
+                self.root.after_cancel(self._flash_job)
+            except Exception:
+                pass
+        self._flash_job = self.root.after(
+            2200, lambda: self.saved_lbl.configure(text=""))
 
     def save_preset(self):
         name = self.preset_var.get().strip()
@@ -970,11 +983,11 @@ class App:
             self._flash(f"已保存「{name}」")
             self._append(f"[系统] 方案已保存: {name}")
         else:
-            self._flash("没有手柄，未保存", "#f59e0b")
+            self._warn_no_pad()
 
     def save_preset_as(self):
         if not (self.bridge.status().get("pads") or []):
-            self._flash("没有手柄，不能新建方案", "#f59e0b")
+            self._warn_no_pad()
             self.reload_presets()
             return
         name = simpledialog.askstring("新建方案", "给这套参数起个名字：",
@@ -991,14 +1004,14 @@ class App:
             self._flash(f"已新建「{name}」")
             self._append(f"[系统] 新建方案: {name}（已保存当前参数）")
         else:
-            self._flash("没有手柄，未保存", "#f59e0b")
+            self._warn_no_pad()
 
     def rename_pad(self):
         slot = self.active_slot
         st = self.bridge.status()
         by_slot = {p["slot"]: p for p in (st.get("pads") or [])}
         if slot not in by_slot:
-            self._flash("该槽位没有手柄", "#f59e0b")
+            self._warn_no_pad()
             return
         key = by_slot[slot].get("key", "")
         cur = self.bridge.device_alias(key) or (by_slot[slot].get("product") or "")
@@ -1272,7 +1285,7 @@ class App:
     def invert_yaw(self):
         dev = self._active_key()
         if not dev:
-            self._flash("该槽位没有手柄", "#f59e0b")
+            self._warn_no_pad()
             return
         if self.bridge.invert_axis_yaw(dev):
             self._mark_preset_dirty()
@@ -1284,7 +1297,7 @@ class App:
     def start_lean_calib(self):
         dev = self._active_key()
         if not dev:
-            self._flash("该槽位没有手柄", "#f59e0b")
+            self._warn_no_pad()
             return
         ok = messagebox.askokcancel(
             "侧倾补偿",
@@ -1372,7 +1385,7 @@ class App:
     def reset_axis(self):
         dev = self._active_key()
         if not dev:
-            self._flash("该槽位没有手柄", "#f59e0b")
+            self._warn_no_pad()
             return
         self.bridge.clear_axis(dev)
         self._mark_preset_dirty()
@@ -1385,7 +1398,7 @@ class App:
             return
         dev = self._active_key()
         if not dev:
-            self._flash("该槽位没有手柄", "#f59e0b")
+            self._warn_no_pad()
             return
         self.bridge.set_device_setting(dev, key, default)
         self._mark_preset_dirty()
@@ -1395,7 +1408,7 @@ class App:
     def reset_all(self):
         dev = self._active_key()
         if not dev:
-            self._flash("该槽位没有手柄", "#f59e0b")
+            self._warn_no_pad()
             return
         for key, default in Bridge.DEVICE_DEFAULTS.items():
             self.bridge.set_device_setting(dev, key, default)
@@ -1429,7 +1442,7 @@ class App:
         if keys:
             self._flash(f"已重置 {len(keys)} 台设备")
         else:
-            self._flash("没有手柄", "#f59e0b")
+            self._warn_no_pad()
 
     def _queue_log(self, line):
         q = self.logq
