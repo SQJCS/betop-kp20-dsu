@@ -1175,8 +1175,10 @@ class App:
 
     def _cd_tick(self, n):
         self.log.configure(state="normal")
-        self.log.insert("end", " %d%s" % (n, getattr(self, "_cd_suffix", "")),
-                        (getattr(self, "_cd_tag", "calib"),))
+        txt = " %d" % n
+        if n == 1 and getattr(self, "_cd_suffix", ""):
+            txt += self._cd_suffix
+        self.log.insert("end", txt, (getattr(self, "_cd_tag", "calib"),))
         self.log.see("end")
         self.log.configure(state="disabled")
 
