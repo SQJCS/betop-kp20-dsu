@@ -1168,34 +1168,21 @@ class App:
             except Exception:
                 self._cd_active = False
 
-    def _cd_clear(self):
-        try:
-            r = self.log.tag_ranges("cd_text")
-            if r:
-                self.log.delete(r[0], r[1])
-        except Exception:
-            pass
-
     def _cd_start(self, tag="calib", suffix=""):
         self._cd_tag = tag
         self._cd_suffix = suffix
         self._cd_active = True
-        self.log.configure(state="normal")
-        self._cd_clear()
-        self.log.configure(state="disabled")
 
     def _cd_tick(self, n):
         self.log.configure(state="normal")
-        self._cd_clear()
-        self.log.insert("end-1c", " %d%s" % (n, getattr(self, "_cd_suffix", "")),
-                        (getattr(self, "_cd_tag", "calib"), "cd_text"))
+        self.log.insert("end", " %d%s" % (n, getattr(self, "_cd_suffix", "")),
+                        (getattr(self, "_cd_tag", "calib"),))
         self.log.see("end")
         self.log.configure(state="disabled")
 
     def _cd_end(self):
         self._cd_active = False
         self.log.configure(state="normal")
-        self._cd_clear()
         self.log.insert("end", "\n")
         self.log.see("end")
         self.log.configure(state="disabled")
