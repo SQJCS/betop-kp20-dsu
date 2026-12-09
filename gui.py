@@ -396,7 +396,7 @@ class App:
                        highlightthickness=1, highlightbackground="#3f7a8a",
                        padx=12, pady=3, cursor="hand2", command=self.reset_every_slot)
         b2.pack(side="left", padx=(18, 0))
-        Tooltip(b2, "把所有已连接手柄的参数恢复默认")
+        Tooltip(b2, "把所有已连接槽位的灵敏度、姿势零点和平滑恢复默认，不影响轴向、补偿和量程")
         card = tk.Frame(self.root, bg=CARD)
         card.grid_columnconfigure(0, minsize=140)
         card.grid_columnconfigure(1, minsize=300)
@@ -473,7 +473,7 @@ class App:
                        highlightthickness=1, highlightbackground="#8a5a5a",
                        width=28, padx=2, pady=3, cursor="hand2", command=self.reset_all)
         b1.pack(side="left")
-        Tooltip(b1, "把当前槽位这台手柄的参数恢复默认")
+        Tooltip(b1, "把当前槽位的灵敏度、姿势零点和平滑恢复默认，不影响轴向、补偿和量程")
 
         axrow = tk.Frame(card, bg=CARD)
         tk.Label(card, text="以下选项仅在体感的运动有问题时调节，如果使用正常请不要乱动，否则反而会有问题。",
