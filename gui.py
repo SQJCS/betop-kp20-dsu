@@ -543,7 +543,7 @@ class App:
                                    fg="#38bdf8", bg=CARD, cursor="hand2")
         self.calib_link.grid(row=12, column=3, sticky="w", padx=(10, 0), pady=2)
         self.calib_link.bind("<Button-1>", lambda _e: self.start_gyro_calib())
-        Tooltip(self.calib_link, "如果经过自动标定轴向校准后还有问题，可以先试试这个自动校验量程，\\n如果还有问题则只能根据实际情况微调左边的滑动条。")
+        Tooltip(self.calib_link, "如果经过自动标定轴向校准后还有问题，可以先试试这个自动校验量程，\n如果还有问题则只能根据实际情况微调左边的滑动条。")
         crow = tk.Frame(card, bg=CARD)
         crow.grid(row=13, column=0, columnspan=3, sticky="w", padx=14, pady=(8, 10))
         cb = tk.Button(crow, text="⟲  重置当前槽位校准数据", font=("Segoe UI", 9, "bold"),
