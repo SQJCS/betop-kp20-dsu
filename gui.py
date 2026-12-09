@@ -496,13 +496,7 @@ class App:
                         highlightthickness=1, highlightbackground="#5a6f8a",
                         padx=8, pady=3, cursor="hand2", command=self.reset_axis)
         ax2.grid(row=1, column=0, sticky="w", pady=(6, 0))
-        Tooltip(ax2, "只清除自动标定的轴向映射，恢复内置轴映射；不改变补偿和量程")
-        badge = self._info_badge(
-            axrow,
-            "「自动标定轴向」：按提示做抬头/侧倾/转身三个动作，自动推算手柄的轴向。\n"
-            "「重置轴向映射」：只清除自动标定的轴向映射，恢复内置轴映射，不改变补偿和量程。\n"
-            "手柄方向正常时不需要动这两项。")
-        badge.grid(row=1, column=1, sticky="w", padx=(8, 0), pady=(6, 0))
+        Tooltip(ax2, "只清除自动标定的轴向映射，也就是校准后的体感方向，恢复内置的轴映射；\n不改变补偿和量程。")
         for i, (key, label, lo, hi, step, dec) in enumerate([
                 ("lean_comp", "侧倾补偿", -0.5, 0.5, 0.01, 3),
                 ("yaw_comp", "左右补偿", -0.5, 0.5, 0.01, 3)]):
