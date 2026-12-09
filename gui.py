@@ -1256,7 +1256,9 @@ class App:
         self._close_countdown()
         line = mask_sensitive(line)
         head = line.lstrip()
-        if head.startswith("[标定]"):
+        if "失败" in head:
+            tag = "error"
+        elif head.startswith("[标定]"):
             tag = "calib"
         elif head.startswith("[校验]"):
             tag = "calib2"
@@ -1267,6 +1269,7 @@ class App:
         self.log.tag_configure("orange", foreground="#f8fafc")
         self.log.tag_configure("calib", foreground="#38bdf8")
         self.log.tag_configure("calib2", foreground="#fb923c")
+        self.log.tag_configure("error", foreground="#ff6b6b")
         self.log.tag_configure("cd_text")
         try:
             lines = int(self.log.index("end-1c").split(".")[0])
