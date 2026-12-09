@@ -766,6 +766,7 @@ class App:
         else:
             try:
                 self.root.state("zoomed")
+                return
             except Exception:
                 pass
             g = default
