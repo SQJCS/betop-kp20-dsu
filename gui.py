@@ -1155,16 +1155,43 @@ class App:
         _axis, prompt = self._calib_axes[idx]
         self._append_orange("[校验] " + prompt)
         self._append_orange("[校验] 准备：", end="")
+        self._cd_start()
         self._calib_wait(5, idx)
+
+    def _cd_start(self):
+        self.log.configure(state="normal")
+        self.log.mark_set("cd", "end-1c")
+        self.log.mark_gravity("cd", "left")
+        self.log.configure(state="disabled")
+
+    def _cd_tick(self, n):
+        self.log.configure(state="normal")
+        try:
+            self.log.delete("cd", "end")
+        except Exception:
+            pass
+        self.log.insert("end", " %d" % n, ("calib",))
+        self.log.see("end")
+        self.log.configure(state="disabled")
+
+    def _cd_end(self):
+        self.log.configure(state="normal")
+        try:
+            self.log.delete("cd", "end")
+        except Exception:
+            pass
+        self.log.insert("end", "\n")
+        self.log.see("end")
+        self.log.configure(state="disabled")
 
     def _calib_wait(self, n, idx):
         if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
             return
         if n > 0:
-            self._append_orange(" %d" % n, end="")
+            self._cd_tick(n)
             self.root.after(1000, lambda: self._calib_wait(n - 1, idx))
         else:
-            self._append_orange("", end="\n")
+            self._cd_end()
             self._calib_begin(idx)
 
     def _calib_begin(self, idx):
@@ -1178,10 +1205,10 @@ class App:
         if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
             return
         if n > 0:
-            self._append_orange(" %d" % n, end="")
+            self._cd_tick(n)
             self.root.after(1000, lambda: self._calib_count(n - 1, idx))
         else:
-            self._append_orange("", end="\n")
+            self._cd_end()
             self._calib_step(idx + 1)
 
     def _on_calib_done(self, dps):
@@ -1286,16 +1313,17 @@ class App:
         _k, prompt, prep, secs = self._axis_phases[idx]
         self._append_orange("[标定] " + prompt)
         self._append_orange("[标定] 准备：", end="")
+        self._cd_start()
         self._axis_wait(prep, idx)
 
     def _axis_wait(self, n, idx):
         if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
             return
         if n > 0:
-            self._append_orange(" %d" % n, end="")
+            self._cd_tick(n)
             self.root.after(1000, lambda: self._axis_wait(n - 1, idx))
         else:
-            self._append_orange("", end="\n")
+            self._cd_end()
             self._append_orange("[标定] 开始：", end="")
             secs = self._axis_phases[idx][3]
             self.bridge.calib_capture(self._calib_dev, float(secs))
@@ -1305,10 +1333,10 @@ class App:
         if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
             return
         if n > 0:
-            self._append_orange(" %d" % n, end="")
+            self._cd_tick(n)
             self.root.after(1000, lambda: self._axis_count(n - 1, idx))
         else:
-            self._append_orange("", end="\n")
+            self._cd_end()
             self._axis_step(idx + 1)
 
     def _on_axis_done(self, ok):
@@ -1357,16 +1385,17 @@ class App:
         self._calib_dev = dev
         self._append_orange("[补偿] 请只做左右侧倾（不要转身 / 抬头）")
         self._append_orange("[补偿] 准备：", end="")
+        self._cd_start()
         self._lean_wait(5)
 
     def _lean_wait(self, n):
         if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
             return
         if n > 0:
-            self._append_orange(" %d" % n, end="")
+            self._cd_tick(n)
             self.root.after(1000, lambda: self._lean_wait(n - 1))
         else:
-            self._append_orange("", end="\n")
+            self._cd_end()
             self._append_orange("[补偿] 开始：", end="")
             self.bridge.calib_capture(self._calib_dev, 8.0)
             self._lean_count(8)
@@ -1375,10 +1404,10 @@ class App:
         if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
             return
         if n > 0:
-            self._append_orange(" %d" % n, end="")
+            self._cd_tick(n)
             self.root.after(1000, lambda: self._lean_count(n - 1))
         else:
-            self._append_orange("", end="\n")
+            self._cd_end()
             self.bridge.finish_lean_calib(self._calib_dev, self._on_lean_done)
 
     def _on_lean_done(self, k):
