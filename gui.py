@@ -1134,6 +1134,8 @@ class App:
 
     def _calib_abort(self):
         self._calib_token = getattr(self, "_calib_token", 0) + 1
+        self._close_countdown()
+        self._restore_axis_btn()
         try:
             self.bridge.cancel_gyro_calib()
         except Exception:
@@ -1157,7 +1159,15 @@ class App:
         self._cd_start()
         self._calib_wait(5, idx)
 
+    def _close_countdown(self):
+        if getattr(self, "_cd_active", False):
+            try:
+                self._cd_end()
+            except Exception:
+                self._cd_active = False
+
     def _cd_start(self):
+        self._cd_active = True
         self.log.configure(state="normal")
         self.log.mark_set("cd", "end-1c")
         self.log.mark_gravity("cd", "left")
@@ -1174,6 +1184,7 @@ class App:
         self.log.configure(state="disabled")
 
     def _cd_end(self):
+        self._cd_active = False
         self.log.configure(state="normal")
         try:
             self.log.delete("cd", "end")
@@ -1236,6 +1247,7 @@ class App:
             finish()
 
     def _append_orange(self, line, end="\n"):
+        self._close_countdown()
         line = mask_sensitive(line)
         tag = "calib" if line.lstrip().startswith(("[标定]", "[校验]")) else "orange"
         self.log.configure(state="normal")
@@ -1567,6 +1579,7 @@ class App:
             pass
 
     def _append(self, line):
+        self._close_countdown()
         line = mask_sensitive(line)
         self.log.configure(state="normal")
         self.log.insert("end", line + "\n")
@@ -1654,6 +1667,7 @@ class App:
                         "[系统] 识别到北通鲲鹏20绝尘白，将加载预设参数", "#7ee2b8")
 
     def _append_colored(self, line, color):
+        self._close_countdown()
         line = mask_sensitive(line)
         tag = "col_" + color.strip("#")
         self.log.configure(state="normal")
