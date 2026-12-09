@@ -1397,12 +1397,41 @@ class App:
     def _refresh_axis_label(self):
         pass
 
+    def _confirm_warning(self, title, message):
+        """红色文字的确认框，返回 True/False。"""
+        dlg = tk.Toplevel(self.root)
+        dlg.title(title)
+        dlg.configure(bg=BG)
+        dlg.transient(self.root)
+        dlg.resizable(False, False)
+        tk.Label(dlg, text=message, fg="#ff6b6b", bg=BG,
+                 font=("Segoe UI", 10), justify="left",
+                 wraplength=430).pack(padx=22, pady=(20, 14))
+        row = tk.Frame(dlg, bg=BG)
+        row.pack(pady=(0, 16))
+        result = {"ok": False}
+
+        def yes():
+            result["ok"] = True
+            dlg.destroy()
+
+        tk.Button(row, text="是", width=10, font=("Segoe UI", 9),
+                  command=yes).pack(side="left", padx=(0, 10))
+        tk.Button(row, text="否", width=10, font=("Segoe UI", 9),
+                  command=dlg.destroy).pack(side="left")
+        dlg.update_idletasks()
+        x = self.root.winfo_rootx() + (self.root.winfo_width() - dlg.winfo_width()) // 2
+        y = self.root.winfo_rooty() + (self.root.winfo_height() - dlg.winfo_height()) // 2
+        dlg.geometry(f"+{max(x, 0)}+{max(y, 0)}")
+        dlg.grab_set()
+        self.root.wait_window(dlg)
+        return result["ok"]
+
     def reset_all_calibration_all(self):
-        ok = messagebox.askyesno(
+        ok = self._confirm_warning(
             "重置所有槽位校准数据",
             "点击此按钮会重置所有设备已经调节好的体感校准数据，\n\n"
-            "可能会造成体感出现错乱、不跟手、自动偏移等问题，确定要重置吗？",
-            parent=self.root)
+            "可能会造成体感出现错乱、不跟手、自动偏移等问题，确定要重置吗？")
         if not ok:
             return
         n = self.bridge.reset_all_calibrations()
