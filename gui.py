@@ -405,7 +405,7 @@ class App:
                        highlightthickness=1, highlightbackground="#3f7a8a",
                        padx=12, pady=3, cursor="hand2", command=self.reset_every_slot)
         b2.pack(side="left", padx=(18, 0))
-        Tooltip(b2, "把所有已连接槽位的灵敏度、姿势零点和平滑恢复默认，不影响轴向、补偿和量程")
+        Tooltip(b2, "把所有已连接槽位的灵敏度、姿势零点和平滑恢复默认。")
         b3 = tk.Button(tabs, text="⟲  重置所有槽位的校准数据", font=("Segoe UI", 9, "bold"),
                        bg="#264653", fg="#d8f3ef", activebackground="#2f5a6b",
                        activeforeground="#ffffff", relief="solid", bd=1,
