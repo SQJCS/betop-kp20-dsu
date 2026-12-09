@@ -1060,6 +1060,21 @@ class Bridge:
             self._save_devices()
         return value
 
+    def reset_device_settings(self, key):
+        """把滑动条参数恢复为内置预设（没有预设时用程序默认）。"""
+        st = dict(self.DEVICE_DEFAULTS)
+        with self.pads_lock:
+            for pad in self.pads:
+                if getattr(pad, "key", "") == key:
+                    for k in st:
+                        if k in pad.cfg:
+                            st[k] = pad.cfg[k]
+                    break
+        entry = dict(self.devices.get(key) or {})
+        entry["settings"] = st
+        self.devices[key] = entry
+        return st
+
     def reset_all_devices(self):
         """把当前所有已连接设备的参数恢复默认（新建方案时用）。"""
         keys = self.connected_keys()
