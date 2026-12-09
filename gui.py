@@ -518,13 +518,13 @@ class App:
                  bg=CARD).pack(side="left")
         self._info_badge(
             lf,
-            "只清除自动标定的轴向映射，也就是校准后的体感方向，恢复内置的轴映射；\n"
-            "不改变补偿和量程。").pack(side="left", padx=(5, 0))
+            "体感的 x, y, z 轴的六个方向").pack(side="left", padx=(5, 0))
         link = tk.Label(axrow, text="重置", font=("Segoe UI", 9, "underline"),
                         fg="#38bdf8", bg=CARD, cursor="hand2")
         link.grid(row=1, column=1, sticky="w", padx=(8, 0), pady=(6, 0))
         link.bind("<Button-1>", lambda _e: self.reset_axis())
-        Tooltip(link, "清除自动标定的轴向映射，恢复内置轴映射")
+        Tooltip(link, "只清除自动标定的轴向映射，也就是校准后的体感方向，恢复内置的轴映射；\n"
+                      "不改变补偿和量程。")
         for i, (key, label, lo, hi, step, dec) in enumerate([
                 ("lean_comp", "侧倾补偿", -0.5, 0.5, 0.01, 3),
                 ("yaw_comp", "左右补偿", -0.5, 0.5, 0.01, 3)]):
