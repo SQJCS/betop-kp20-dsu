@@ -1536,14 +1536,18 @@ class App:
     def reset_setting(self, key):
         default = Bridge.SLOT_DEFAULTS.get(key)
         if default is None:
+            default = Bridge.DEVICE_DEFAULTS.get(key)
+        if default is None:
+            self._append_orange("[设置] 未知项，无法重置: %s" % key)
             return
         dev = self._active_key()
         if not dev:
             self._warn_no_pad()
             return
-        self.bridge.set_device_setting(dev, key, default)
+        val = self.bridge.set_device_setting(dev, key, default)
         self._mark_preset_dirty()
         self.refresh_setting_ui()
+        self._append("[设置] %s 已恢复默认: %s" % (key, val))
 
     def reset_all(self):
         dev = self._active_key()
