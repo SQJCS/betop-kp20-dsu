@@ -1405,7 +1405,7 @@ class App:
         dlg.transient(self.root)
         dlg.resizable(False, False)
         tk.Label(dlg, text=message, fg="#ff6b6b", bg="white",
-                 font=("Segoe UI", 10, "bold"), justify="left",
+                 font=("Segoe UI", 11, "bold"), justify="left",
                  wraplength=430).pack(padx=22, pady=(20, 14))
         row = tk.Frame(dlg, bg="white")
         row.pack(pady=(0, 16))
