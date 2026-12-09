@@ -918,13 +918,13 @@ class Bridge:
         "pitch_gain": 1.0, "yaw_gain": 1.0,
         "pitch_up_gain": 1.0, "pitch_down_gain": 1.0,
         "pitch_zero_deg": 0.0, "smooth": 0.0,
-        "gyro_dps": 0.0, "lean_comp": 0.0, "yaw_comp": 0.0,
+        "gyro_dps": 0.0, "lean_comp": 0.0, "yaw_comp": 0.0, "yaw_abs_comp": 0.0,
     }
     DEVICE_RANGES = {
         "pitch_gain": (0.2, 3.0), "yaw_gain": (0.2, 3.0),
         "pitch_up_gain": (0.2, 3.0), "pitch_down_gain": (0.2, 3.0),
         "pitch_zero_deg": (-90.0, 90.0), "smooth": (0.0, 0.95),
-        "gyro_dps": (0.0, 4000.0), "lean_comp": (-0.5, 0.5), "yaw_comp": (-0.5, 0.5),
+        "gyro_dps": (0.0, 4000.0), "lean_comp": (-0.5, 0.5), "yaw_comp": (-0.5, 0.5), "yaw_abs_comp": (-0.5, 0.5),
     }
     # 兼容旧名
     SLOT_DEFAULTS = DEVICE_DEFAULTS
@@ -1995,6 +1995,9 @@ class Bridge:
         yc = float(sc.get("yaw_comp", 0.0))
         if yc:
             gyro[0] -= yc * gyro[1]
+        yac = float(sc.get("yaw_abs_comp", 0.0))
+        if yac:
+            gyro[0] -= yac * abs(gyro[1])
 
         lean = float(c.get("lean_gain", 0.0))
         if lean:

@@ -551,7 +551,8 @@ class App:
                       "不改变补偿和量程。")
         for i, (key, label, lo, hi, step, dec) in enumerate([
                 ("lean_comp", "侧倾补偿", -0.5, 0.5, 0.01, 3),
-                ("yaw_comp", "左右补偿", -0.5, 0.5, 0.01, 3)]):
+                ("yaw_comp", "左右补偿", -0.5, 0.5, 0.01, 3),
+                ("yaw_abs_comp", "转向补偿", -0.5, 0.5, 0.01, 3)]):
             lf = tk.Frame(card, bg=CARD)
             lf.grid(row=9 + i, column=0, sticky="w", padx=(14, 6), pady=2)
             lf.configure(width=140, height=22)
@@ -562,6 +563,7 @@ class App:
             _tips = {
                 "lean_comp": "正面朝上水平放置时，围绕前后方向【Y轴】左右侧倾时会轻微左右转，就调这里；\n自动标定会写入一个值，可在此微调。",
                 "yaw_comp": "正面朝上水平放置时，围绕竖直方向【Z轴】左右旋转时会轻微上移，就调这里；\n自动标定会写入一个值，可在此微调。",
+                "yaw_abs_comp": "左右转都会上移、且左右补偿无法同时修正时使用；数值越大，按压越强。",
             }
             self._info_badge(lf, _tips[key]).pack(side="left", padx=(5, 0))
             self.setting_ui[key] = self._gain_cell(
@@ -573,7 +575,7 @@ class App:
                            row=9 + i, column=2, sticky="w", padx=(10, 0), pady=2)
 
         lf = tk.Frame(card, bg=CARD)
-        lf.grid(row=12, column=0, sticky="w", padx=(14, 6), pady=2)
+        lf.grid(row=13, column=0, sticky="w", padx=(14, 6), pady=2)
         lf.configure(width=140, height=22)
         lf.grid_propagate(False)
         lf.pack_propagate(False)
@@ -581,12 +583,12 @@ class App:
                  bg=CARD).pack(side="left")
         self._info_badge(lf, tips["gyro_dps"]).pack(side="left", padx=(5, 0))
         self.setting_ui["gyro_dps"] = self._gain_cell(
-            card, 12, 1, lambda v: self._apply_setting("gyro_dps", v),
+            card, 13, 1, lambda v: self._apply_setting("gyro_dps", v),
             slider_width=230, minv=0.0, maxv=4000.0, step=100.0,
             entry_width=5, initial=0.0, decimals=0)
         IconButton(card, "↺", lambda: self.reset_setting("gyro_dps"),
                    tip="恢复这一项的默认值").grid(
-                       row=12, column=2, sticky="w", padx=(10, 0), pady=2)
+                       row=13, column=2, sticky="w", padx=(10, 0), pady=2)
         self.calib_btn = tk.Button(card, text="🎯  自动校验量程", font=("Segoe UI", 8, "bold"),
                                    bg="#3a4358", fg=FG, activebackground="#4a566e",
                                    activeforeground=FG, relief="solid", bd=1,
@@ -596,7 +598,7 @@ class App:
         self.calib_btn.grid(row=12, column=3, sticky="w", padx=(10, 0), pady=2)
         Tooltip(self.calib_btn, "按提示做三步测量，自动估算陀螺量程；\n如果经过自动标定轴向校准后还有问题，可以先试试这个自动校验量程，\n如果还有问题则只能根据实际情况微调左边的滑动条。")
         crow = tk.Frame(card, bg=CARD)
-        crow.grid(row=13, column=0, columnspan=3, sticky="w", padx=14, pady=(8, 10))
+        crow.grid(row=14, column=0, columnspan=3, sticky="w", padx=14, pady=(8, 10))
         cb = tk.Button(crow, text="⟲  重置当前槽位校准数据", font=("Segoe UI", 9, "bold"),
                        bg="#4a2b2b", fg="#ffd9d9", activebackground="#5f3737",
                        activeforeground="#fff0f0", relief="solid", bd=1,
