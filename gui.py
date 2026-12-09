@@ -488,17 +488,17 @@ class App:
                         padx=10, pady=3, cursor="hand2", command=self.start_axis_calib)
         ax1.pack(side="left")
         Tooltip(ax1, "按提示做六个动作，自动推算手柄轴向并补偿侧倾")
-        ax2 = tk.Button(axrow, text="重置轴向", font=("Segoe UI", 9),
+        ax2 = tk.Button(axrow, text="重置轴向映射", font=("Segoe UI", 9),
                         bg="#3a4358", fg=FG, activebackground="#4a566e",
                         activeforeground=FG, relief="solid", bd=1,
                         highlightthickness=1, highlightbackground="#5a6f8a",
                         padx=8, pady=3, cursor="hand2", command=self.reset_axis)
         ax2.pack(side="left", padx=(6, 0))
-        Tooltip(ax2, "清除自动标定的轴向，回到内置配置")
+        Tooltip(ax2, "只清除自动标定的轴向映射，恢复内置轴映射；不改变补偿和量程")
         badge = self._info_badge(
             axrow,
             "「自动标定轴向」：按提示做抬头/侧倾/转身三个动作，自动推算手柄的轴向。\n"
-            "「重置轴向」：清除标定结果，恢复内置配置。\n"
+            "「重置轴向映射」：只清除自动标定的轴向映射，恢复内置轴映射，不改变补偿和量程。\n"
             "手柄方向正常时不需要动这两项。")
         badge.pack(side="left", padx=(8, 0))
         for i, (key, label, lo, hi, step, dec) in enumerate([
@@ -1353,7 +1353,7 @@ class App:
             return
         self.bridge.clear_axis(dev)
         self._mark_preset_dirty()
-        self._append_orange("[标定] 已重置轴向，恢复内置配置")
+        self._append_orange("[标定] 已重置轴向映射，恢复内置配置")
         self._flash("已重置轴向")
 
     def reset_setting(self, key):
