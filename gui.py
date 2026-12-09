@@ -512,8 +512,8 @@ class App:
             tk.Label(lf, text=label, font=("Segoe UI", 9), fg=MUTED,
                      bg=CARD).pack(side="left")
             _tips = {
-                "lean_comp": "左右侧倾时镜头会轻微左右转，就调这里；自动标定会写入一个值，可在此微调。",
-                "yaw_comp": "左右转身时画面会轻微上移，就调这里；自动标定会写入一个值，可在此微调。",
+                "lean_comp": "正面朝上水平放置时，围绕前后方向【Y轴】左右侧倾时会轻微左右转，就调这里；\\n自动标定会写入一个值，可在此微调。",
+                "yaw_comp": "正面朝上水平放置时，围绕竖直方向【Z轴】左右旋转时会轻微上移，就调这里；\\n自动标定会写入一个值，可在此微调。",
             }
             self._info_badge(lf, _tips[key]).pack(side="left", padx=(5, 0))
             self.setting_ui[key] = self._gain_cell(
