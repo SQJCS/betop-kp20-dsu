@@ -1408,7 +1408,7 @@ class Bridge:
         s_rad = abs(num) / den      # 映射可能带镜像，取幅值
         if s_rad <= 0:
             return None
-        return s_rad * 180.0 / math.pi
+        return s_rad * 180.0 / math.pi * 32768.0
 
     @staticmethod
     def _solve_axis_matrix(rows):
