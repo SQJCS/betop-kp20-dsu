@@ -1079,16 +1079,7 @@ class Bridge:
         """把当前所有已连接设备的参数恢复默认（新建方案时用）。"""
         keys = self.connected_keys()
         for key in keys:
-            entry = dict(self.devices.get(key) or {})
-            entry["settings"] = dict(self.DEVICE_DEFAULTS)
-            with self.pads_lock:
-                for pad in self.pads:
-                    if getattr(pad, "key", "") == key:
-                        entry["settings"]["lean_comp"] = float(pad.cfg.get("lean_comp", 0.0))
-                        entry["settings"]["gyro_dps"] = float(pad.cfg.get("gyro_dps", 2000.0))
-                        break
-            entry.pop("axis_matrix", None)
-            self.devices[key] = entry
+            self.reset_device_settings(key)
         if keys:
             self.log(f"已重置 {len(keys)} 台设备的参数（保存方案后生效）")
         return keys
