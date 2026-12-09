@@ -1547,7 +1547,6 @@ class App:
         val = self.bridge.set_device_setting(dev, key, default)
         self._mark_preset_dirty()
         self.refresh_setting_ui()
-        self._append("[设置] %s 已恢复默认: %s" % (key, val))
 
     def reset_all(self):
         dev = self._active_key()
