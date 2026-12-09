@@ -735,7 +735,8 @@ class App:
         return os.path.join(data_dir(), "ui.json")
 
     def _restore_geometry(self):
-        default = "720x860"
+        sh = self.root.winfo_screenheight()
+        default = "800x%d" % max(820, sh - 80)
         g = default
         try:
             with open(self._ui_path(), encoding="utf-8") as f:
@@ -750,7 +751,7 @@ class App:
             sw = self.root.winfo_screenwidth()
             sh = self.root.winfo_screenheight()
             if x < -w + 80 or y < -h + 80 or x > sw - 80 or y > sh - 80:
-                self.root.geometry("800x880")
+                self.root.geometry(default)
         except Exception:
             self.root.geometry(default)
 
