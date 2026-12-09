@@ -737,7 +737,23 @@ class App:
     def _restore_geometry(self):
         sh = self.root.winfo_screenheight()
         sw = self.root.winfo_screenwidth()
-        default = "800x%d+%d+0" % (sh, max(0, (sw - 800) // 2))
+        work_h = sh
+        try:
+            import ctypes
+
+            class _RECT(ctypes.Structure):
+                _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
+                            ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+            _r = _RECT()
+            if ctypes.windll.user32.SystemParametersInfoW(
+                    0x0030, 0, ctypes.byref(_r), 0):
+                work_h = max(600, _r.bottom - _r.top)
+        except Exception:
+            work_h = sh
+        # 工作区高度再减标题栏/边框余量
+        default = "800x%d+%d+0" % (max(820, work_h - 44),
+                                   max(0, (sw - 800) // 2))
         g = default
         try:
             with open(self._ui_path(), encoding="utf-8") as f:
