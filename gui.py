@@ -1196,7 +1196,7 @@ class App:
         self._cd_active = False
         self.log.configure(state="normal")
         self._cd_clear()
-        self.log.insert("end-1c", "\n")
+        self.log.insert("end", "\n")
         self.log.see("end")
         self.log.configure(state="disabled")
 
