@@ -755,10 +755,19 @@ class App:
         default = "800x%d+%d+0" % (max(820, work_h - 44),
                                    max(0, (sw - 800) // 2))
         g = default
+        saved = None
         try:
             with open(self._ui_path(), encoding="utf-8") as f:
-                g = json.load(f).get("geometry") or default
+                saved = json.load(f).get("geometry")
         except Exception:
+            saved = None
+        if saved:
+            g = saved
+        else:
+            try:
+                self.root.state("zoomed")
+            except Exception:
+                pass
             g = default
         try:
             self.root.geometry(g)
