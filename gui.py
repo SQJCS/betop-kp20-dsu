@@ -400,15 +400,13 @@ class App:
         data_btn.pack(side="left")
         Tooltip(data_btn, "普通用户无需打开。\n用于备份配置，或反馈问题时查看 switchbridge.log。")
 
-        opts = tk.Frame(self.root, bg=BG)
-        opts.pack(fill="x", padx=20, pady=(0, 4))
         self.auto_var = tk.BooleanVar(value=self._auto_state)
         tk.Checkbutton(
-            opts, text="开机自动启动（托盘运行，不显示窗口）",
+            btns, text="开机自动启动（托盘运行，不显示窗口）",
             variable=self.auto_var, command=self.toggle_autostart,
             bg=BG, fg=MUTED, activebackground=BG, activeforeground=FG,
             selectcolor=CARD, bd=0, highlightthickness=0,
-            font=("Segoe UI", 9), cursor="hand2").pack(side="left")
+            font=("Segoe UI", 9), cursor="hand2").pack(side="left", padx=(16, 0))
 
         topcard = tk.Frame(self.root, bg=CARD)
         topcard.pack(fill="x", padx=20, pady=(8, 0))
