@@ -1153,8 +1153,7 @@ class App:
             self.bridge.finish_gyro_calib(self._calib_dev, self._on_calib_done)
             return
         _axis, prompt = self._calib_axes[idx]
-        self._append_orange("[校验] " + prompt)
-        self._append_orange("[校验] 准备：", end="")
+        self._append_orange("[校验] " + prompt, end="")
         self._cd_start()
         self._calib_wait(5, idx)
 
@@ -1198,6 +1197,7 @@ class App:
         if getattr(self, "_calib_token", 0) != getattr(self, "_calib_run_token", None):
             return
         self._append_orange("[校验] 开始：", end="")
+        self._cd_start()
         self.bridge.calib_capture(self._calib_dev, 10.0)
         self._calib_count(10, idx)
 
@@ -1311,8 +1311,7 @@ class App:
             self.bridge.finish_axis_calib(self._calib_dev, self._on_axis_done)
             return
         _k, prompt, prep, secs = self._axis_phases[idx]
-        self._append_orange("[标定] " + prompt)
-        self._append_orange("[标定] 准备：", end="")
+        self._append_orange("[标定] " + prompt, end="")
         self._cd_start()
         self._axis_wait(prep, idx)
 
@@ -1325,6 +1324,7 @@ class App:
         else:
             self._cd_end()
             self._append_orange("[标定] 开始：", end="")
+            self._cd_start()
             secs = self._axis_phases[idx][3]
             self.bridge.calib_capture(self._calib_dev, float(secs))
             self._axis_count(secs, idx)
@@ -1384,7 +1384,6 @@ class App:
         self.bridge.start_gyro_calib(dev)
         self._calib_dev = dev
         self._append_orange("[补偿] 请只做左右侧倾（不要转身 / 抬头）")
-        self._append_orange("[补偿] 准备：", end="")
         self._cd_start()
         self._lean_wait(5)
 
@@ -1397,6 +1396,7 @@ class App:
         else:
             self._cd_end()
             self._append_orange("[补偿] 开始：", end="")
+            self._cd_start()
             self.bridge.calib_capture(self._calib_dev, 8.0)
             self._lean_count(8)
 
